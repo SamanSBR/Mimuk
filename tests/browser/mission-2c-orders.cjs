@@ -57,7 +57,7 @@ async function main() {
     console.log('PASS private details, history, keep and cancel, reload')
     const expired = await start()
     const rows = []
-    for (const [locale, dir] of [['en','ltr'], ['fa','rtl']]) {
+    for (const [locale, dir] of [['fa','rtl'], ['en','ltr']]) {
       await visit(buyer, '/culture/' + locale + '?returnUrl=' + encodeURIComponent(expired))
       await buyer.locator('html[dir=' + dir + ']').waitFor()
       for (const theme of ['light','dark']) {

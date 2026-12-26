@@ -66,8 +66,8 @@ module.exports = async function disputes({ admin, buyer, seller, title, visit, b
 
   const matrix = []
   const routes = [
-    { page:buyer, role:'buyer', route:details, selector:'.order-summary', ready:async p => p.locator('[role=status]').getByText(/full simulated refund/).waitFor() },
-    { page:seller, role:'seller', route:'/sell', selector:'.seller-orders', ready:async p => p.getByText('Disputed orders', { exact:true }).waitFor() },
+    { page:buyer, role:'buyer', route:details, selector:'.order-summary', ready:async p => p.locator('[role=status]').getByText(/full simulated refund|بازپرداخت آزمایشی کامل/).waitFor() },
+    { page:seller, role:'seller', route:'/sell', selector:'.seller-orders', ready:async p => p.getByRole('heading', { name:/^(Disputed orders|سفارش‌های دارای اختلاف)$/ }).waitFor() },
     { page:admin, role:'admin', route:'/admin#disputes', selector:'#disputes', ready:async p => p.getByText('Dispute review', { exact:true }).waitFor() }
   ]
   for (const item of routes) {
