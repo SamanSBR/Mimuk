@@ -1,0 +1,1 @@
+PASS buyer dispute, seller response, administrator-confirmed full refund, buyer and seller histories, no payout eligibility, 48 responsive layout checks without horizontal overflow.

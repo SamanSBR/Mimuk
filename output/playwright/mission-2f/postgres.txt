@@ -1,0 +1,28 @@
+BEGIN
+SET
+Id|Status|PaymentStatus|DeliveryStatus|PayoutStatus|Total|Currency|payment_id|paid_at|DeliveredAtUtc|AcceptedAtUtc|buyer_matches|seller_matches
+c3f83c12-8353-4e29-96dd-88112832df90|3|1|4|1|42.75|EUR|1ea9e007-ca4f-44cd-8d58-af199d706dee|2026-12-26 17:11:12.750292+00|2026-12-26 17:11:15.953251+00|2026-12-26 17:11:17.942896+00|t|t
+(1 row)
+EventType|Amount|Currency|PaymentId|OccurredAtUtc
+SimulatedPaymentConfirmed|42.75|EUR|1ea9e007-ca4f-44cd-8d58-af199d706dee|2026-12-26 17:11:12.750292+00
+SellerPayoutEligible|42.75|EUR|1ea9e007-ca4f-44cd-8d58-af199d706dee|2026-12-26 17:11:17.942896+00
+(2 rows)
+Status|PayoutStatus|orders
+1|0|25
+2|0|23
+3|1|26
+4|0|101
+5|0|31
+6|0|1
+(6 rows)
+EventType|events
+SellerPayoutEligible|26
+SimulatedPaymentConfirmed|74
+(2 rows)
+inconsistent_orders
+0
+(1 row)
+inconsistent_events
+0
+(1 row)
+COMMIT
