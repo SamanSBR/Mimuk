@@ -9,7 +9,7 @@
             <a href="/sell">Sell on Mimuk</a>
             <AuthorizeView Roles="Administrator"><a href="/admin">Admin studio</a></AuthorizeView>
         </nav>
-        <form class="header-search" method="get" action="/search" role="search"><label class="sr-only" for="header-query">Search Mimuk</label><span aria-hidden="true">⌕</span><input id="header-query" name="q" placeholder="Search Mimuk" /><button type="submit" aria-label="Submit search">↗</button></form>
+        <form class="header-search" method="get" action="/search" role="search"><label class="sr-only" for="header-query">Search Mimuk</label><button type="button" class="header-search-open" onclick="MimukSearch.open()" aria-label="Open search">⌕</button><input id="header-query" name="q" placeholder="Search Mimuk" /><button type="submit" aria-label="Submit search">↗</button></form>
         <div class="top-actions">
             <a class="culture-link" href="/culture/@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "en" : "fa")?returnUrl=/" aria-label="Switch language">@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "EN" : "فا")</a>
             <button class="icon-button theme-toggle" onclick="MimukTheme.toggle()" aria-label="Toggle color theme" title="Toggle color theme">◐</button>

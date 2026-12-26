@@ -16,5 +16,11 @@
     localStorage.setItem(key, next);
     apply(next);
   }};
+  window.MimukSearch = { open() {
+    const form = document.querySelector('.header-search');
+    if (!form) return;
+    form.classList.add('is-open');
+    form.querySelector('input')?.focus();
+  }};
   new MutationObserver(() => apply(localStorage.getItem(key) || 'light')).observe(document.body, { childList: true, subtree: true });
 })();
