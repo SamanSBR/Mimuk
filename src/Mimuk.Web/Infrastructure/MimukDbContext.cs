@@ -59,7 +59,6 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
         {
             e.ToTable("payment_records");
             e.HasIndex(x => x.IdempotencyKey).IsUnique();
-            e.HasIndex(x => x.OrderId).IsUnique();
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.HasOne(x => x.Order).WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
         });

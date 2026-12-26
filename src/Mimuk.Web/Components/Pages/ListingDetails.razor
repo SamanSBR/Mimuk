@@ -1,0 +1,60 @@
+@page "/listing/{Id:guid}"
+@inject MarketplaceService Marketplace
+
+<PageTitle>@(listing?.Title ?? "Listing") | Mimuk</PageTitle>
+<div class="page-wrap">
+    @if (listing is null)
+    {
+        <div class="empty-state"><h2>This listing is not available</h2><a class="text-link" href="/search">Back to discovery →</a></div>
+    }
+    else
+    {
+        <article class="listing-detail">
+            <div class="detail-image" role="img" aria-label="Illustration for @listing.Title"><span aria-hidden="true">◉</span></div>
+            <div class="detail-copy">
+                <span class="eyebrow">Fixed price · @listing.Condition</span>
+                <h1>@listing.Title</h1>
+                <p>@listing.Description</p>
+                <div class="detail-price">@listing.Price.ToString("N2") @listing.Currency</div>
+                <div class="detail-panel">
+                    <strong>Sold by @(listing.Seller?.StoreName ?? "Mimuk seller")</strong>
+                    <div class="callout">Your payment is confirmed through Mimuk’s simulated checkout. No real money is processed.</div>
+                    <AuthorizeView>
+                        <Authorized>
+                            <button class="button primary" @onclick="BuyAsync" disabled="@busy">@(busy ? "Confirming…" : "Buy securely")</button>
+                        </Authorized>
+                        <NotAuthorized><a class="button primary" href="/Identity/Account/Login?returnUrl=/listing/@Id">Sign in to buy</a></NotAuthorized>
+                    </AuthorizeView>
+                    @if (message is not null) { <p class="success-text" role="status">@message</p> }
+                    @if (error is not null) { <p class="error-text" role="alert">@error</p> }
+                </div>
+            </div>
+        </article>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private Listing? listing;
+    private bool busy;
+    private string? message;
+    private string? error;
+    protected override async Task OnParametersSetAsync() => listing = await Marketplace.GetListingAsync(Id);
+    private async Task BuyAsync()
+    {
+        busy = true; error = null; message = null;
+        try
+        {
+            var order = await Marketplace.CreateOrderAsync(Id);
+            var payment = await Marketplace.PayAsync(order.Id, Guid.NewGuid().ToString("N"));
+            message = payment.Status == PaymentStatus.Confirmed
+                ? "Payment simulated successfully. Your order is now awaiting seller delivery."
+                : "The simulated payment could not be confirmed.";
+        }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException)
+        {
+            error = ex.Message;
+        }
+        finally { busy = false; }
+    }
+}

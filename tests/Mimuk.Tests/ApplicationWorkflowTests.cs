@@ -104,6 +104,31 @@ public sealed class ApplicationWorkflowTests
         await Assert.ThrowsAsync<DomainRuleException>(() => cms.SaveBannerAsync(banner));
     }
 
+    [Fact]
+    public async Task Failed_payment_can_be_retried_without_duplicate_financial_events()
+    {
+        await using var db = CreateDb();
+        var buyerId = Guid.NewGuid();
+        var seller = new SellerProfile { UserId = Guid.NewGuid(), StoreName = "Studio", Status = SellerStatus.Approved };
+        var category = new CatalogCategory { Name = "Objects", Slug = "objects" };
+        var listing = new Listing { Seller = seller, Category = category, Title = "Cup", Description = "Stoneware", Condition = "New", Price = 10m, Status = ListingStatus.Published };
+        db.AddRange(seller, category, listing);
+        await db.SaveChangesAsync();
+        var actor = new FakeActor(buyerId);
+        var provider = new SwitchablePaymentProvider();
+        var service = new MarketplaceService(db, actor, provider);
+        var order = await service.CreateOrderAsync(listing.Id);
+
+        var first = await service.PayAsync(order.Id, "retryable-payment-key-1");
+        provider.Confirmed = true;
+        var second = await service.PayAsync(order.Id, "retryable-payment-key-2");
+
+        Assert.Equal(PaymentStatus.Failed, first.Status);
+        Assert.Equal(PaymentStatus.Confirmed, second.Status);
+        Assert.Equal(2, await db.Payments.CountAsync());
+        Assert.Single(await db.FinancialEvents.ToListAsync());
+    }
+
     private static MimukDbContext CreateDb()
     {
         var options = new DbContextOptionsBuilder<MimukDbContext>()
@@ -115,5 +140,14 @@ public sealed class ApplicationWorkflowTests
     {
         public Guid UserId { get; set; } = userId;
         public bool IsAdministrator { get; set; }
+        public Task<Guid> GetUserIdAsync() => Task.FromResult(UserId);
+        public Task<bool> IsAdministratorAsync() => Task.FromResult(IsAdministrator);
+    }
+
+    private sealed class SwitchablePaymentProvider : IPaymentProvider
+    {
+        public bool Confirmed { get; set; }
+        public Task<ProviderPaymentResult> ConfirmAsync(Guid orderId, decimal amount, string currency, string idempotencyKey, CancellationToken cancellationToken) =>
+            Task.FromResult(new ProviderPaymentResult(Confirmed, $"TEST-{idempotencyKey}", "test provider"));
     }
 }

@@ -6,6 +6,14 @@ namespace Mimuk.Web.Modules.Cms;
 
 public sealed class CmsService(MimukDbContext db, IActorContext actor)
 {
+    public async Task<CmsBanner?> GetBannerForEditingAsync(string locale, CancellationToken cancellationToken = default)
+    {
+        if (!await actor.IsAdministratorAsync()) throw new UnauthorizedAccessException("Administrator access is required.");
+        var normalized = NormalizeLocale(locale);
+        return await db.CmsBanners.AsNoTracking().Where(x => x.Locale == normalized)
+            .OrderByDescending(x => x.UpdatedAtUtc).FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<CmsBanner?> GetPublishedBannerAsync(string locale, CancellationToken cancellationToken = default)
     {
         var normalized = NormalizeLocale(locale);
@@ -17,7 +25,7 @@ public sealed class CmsService(MimukDbContext db, IActorContext actor)
 
     public async Task<CmsBanner> SaveBannerAsync(CmsBanner banner, CancellationToken cancellationToken = default)
     {
-        if (!actor.IsAdministrator) throw new UnauthorizedAccessException("Administrator access is required.");
+        if (!await actor.IsAdministratorAsync()) throw new UnauthorizedAccessException("Administrator access is required.");
         banner.Locale = NormalizeLocale(banner.Locale);
         if (string.IsNullOrWhiteSpace(banner.Title) || banner.Title.Length > 180)
             throw new DomainRuleException("Banner title is required and must be 180 characters or fewer.");

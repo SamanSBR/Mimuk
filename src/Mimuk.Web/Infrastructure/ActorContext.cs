@@ -1,18 +1,23 @@
-using System.Security.Claims;
+using Microsoft.AspNetCore.Components.Authorization;
 
 namespace Mimuk.Web.Infrastructure;
 
 public interface IActorContext
 {
-    Guid UserId { get; }
-    bool IsAdministrator { get; }
+    Task<Guid> GetUserIdAsync();
+    Task<bool> IsAdministratorAsync();
 }
 
-public sealed class HttpActorContext(IHttpContextAccessor accessor) : IActorContext
+public sealed class BlazorActorContext(AuthenticationStateProvider authenticationStateProvider) : IActorContext
 {
-    public Guid UserId => Guid.TryParse(accessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
-        ? id
-        : throw new UnauthorizedAccessException("A signed-in account is required.");
+    public async Task<Guid> GetUserIdAsync()
+    {
+        var user = (await authenticationStateProvider.GetAuthenticationStateAsync()).User;
+        return Guid.TryParse(user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id)
+            ? id
+            : throw new UnauthorizedAccessException("A signed-in account is required.");
+    }
 
-    public bool IsAdministrator => accessor.HttpContext?.User.IsInRole("Administrator") == true;
+    public async Task<bool> IsAdministratorAsync() =>
+        (await authenticationStateProvider.GetAuthenticationStateAsync()).User.IsInRole("Administrator");
 }

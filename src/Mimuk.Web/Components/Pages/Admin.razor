@@ -1,0 +1,124 @@
+@page "/admin"
+@attribute [Authorize(Roles = "Administrator")]
+@inject CmsService Cms
+@inject CatalogService Catalog
+@inject ListingService Listings
+@inject SellerService Sellers
+@inject MimukDbContext Db
+
+<PageTitle>Admin studio | Mimuk</PageTitle>
+<div class="page-wrap admin-layout">
+    <aside class="admin-sidebar" aria-label="Administration navigation">
+        <a class="active" href="/admin">Overview</a><a href="#catalog">Catalog</a><a href="#listings">Listing review</a><a href="#sellers">Seller review</a><a href="#cms">Homepage CMS</a><a href="/account/orders">Orders</a>
+    </aside>
+    <section class="admin-content">
+        <div class="section-heading"><div><span class="eyebrow">Mimuk operations</span><h1 class="page-title">Admin studio</h1><p>Keep the marketplace considered, clear, and moving.</p></div><span class="status-pill">Administrator</span></div>
+        <div class="product-grid admin-metrics">
+            <div class="admin-card"><span class="product-meta">Published listings</span><strong class="metric-value">@publishedCount</strong></div>
+            <div class="admin-card"><span class="product-meta">Orders</span><strong class="metric-value">@orderCount</strong></div>
+            <div class="admin-card"><span class="product-meta">Simulated volume</span><strong class="metric-value">@simulatedVolume.ToString("N2") EUR</strong></div>
+            <div class="admin-card"><span class="product-meta">Sellers to review</span><strong class="metric-value">@pendingSellers.Count</strong></div>
+        </div>
+
+        <section class="admin-card admin-section" id="catalog">
+            <h2>Catalog categories</h2><p>Create a category before sellers submit listings.</p>
+            <EditForm Model="categoryDraft" OnValidSubmit="CreateCategoryAsync" class="inline-form">
+                <InputText class="form-control" @bind-Value="categoryDraft.Name" placeholder="Category name" aria-label="Category name" />
+                <InputText class="form-control" @bind-Value="categoryDraft.Slug" placeholder="url-slug" aria-label="Category slug" />
+                <button class="button primary" type="submit">Add category</button>
+            </EditForm>
+            @if (categoryMessage is not null) { <p class="success-text">@categoryMessage</p> }
+            @if (categoryError is not null) { <p class="error-text">@categoryError</p> }
+        </section>
+
+        <section class="admin-card admin-section" id="listings">
+            <h2>Listing review <span class="status-pill">@pendingListings.Count pending</span></h2>
+            @if (pendingListings.Count == 0) { <p class="product-meta">Nothing waiting for review.</p> }
+            else
+            {
+                <div class="table-wrap"><table class="admin-table"><thead><tr><th>Listing</th><th>Seller</th><th>Price</th><th>Action</th></tr></thead><tbody>
+                @foreach (var listing in pendingListings)
+                {
+                    <tr><td>@listing.Title</td><td>@listing.Seller?.StoreName</td><td>@listing.Price.ToString("N2") @listing.Currency</td><td><button class="button primary small" @onclick="() => ApproveListingAsync(listing.Id)">Approve</button></td></tr>
+                }
+                </tbody></table></div>
+            }
+        </section>
+
+        <section class="admin-card admin-section" id="sellers">
+            <h2>Seller review <span class="status-pill">@pendingSellers.Count pending</span></h2>
+            @if (pendingSellers.Count == 0) { <p class="product-meta">No seller applications waiting.</p> }
+            else
+            {
+                <div class="table-wrap"><table class="admin-table"><thead><tr><th>Shop</th><th>Account</th><th>Action</th></tr></thead><tbody>
+                @foreach (var seller in pendingSellers)
+                {
+                    <tr><td>@seller.StoreName</td><td>@seller.User?.Email</td><td><button class="button primary small" @onclick="() => ApproveSellerAsync(seller.Id)">Approve seller</button></td></tr>
+                }
+                </tbody></table></div>
+            }
+        </section>
+
+        <section class="admin-card admin-section" id="orders">
+            <h2>Recent orders</h2>
+            @if (recentOrders.Count == 0) { <p class="product-meta">No orders yet.</p> }
+            else { <div class="table-wrap"><table class="admin-table"><thead><tr><th>Listing</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th></tr></thead><tbody>@foreach (var order in recentOrders) { <tr><td>@order.Listing?.Title</td><td>@order.Status</td><td>@order.PaymentStatus</td><td>@order.DeliveryStatus</td><td>@order.Total.ToString("N2") @order.Currency</td></tr> }</tbody></table></div> }
+        </section>
+
+        <section class="admin-card admin-section" id="cms">
+            <div class="section-heading"><div><h2>Homepage banner</h2><p>Draft, preview, then publish. Changes show on the homepage immediately.</p></div><span class="status-pill">Structured content</span></div>
+            <EditForm Model="banner" OnValidSubmit="SaveBannerAsync">
+                <div class="cms-grid">
+                    <div><label>Locale</label><InputSelect class="form-control" @bind-Value="banner.Locale"><option value="en">English</option><option value="fa">فارسی</option></InputSelect>
+                        <label>Eyebrow</label><InputText class="form-control" @bind-Value="banner.Eyebrow" />
+                        <label>Title</label><InputText class="form-control" @bind-Value="banner.Title" />
+                        <label>Body</label><InputTextArea class="form-control" @bind-Value="banner.Body" />
+                        <label>Button label</label><InputText class="form-control" @bind-Value="banner.ActionLabel" />
+                        <label>Internal button path</label><InputText class="form-control" @bind-Value="banner.ActionUrl" />
+                        <label class="publish-toggle"><InputCheckbox @bind-Value="banner.IsPublished" /> Publish this banner</label>
+                    </div>
+                    <div><label>Live preview</label><div class="preview-banner"><span class="eyebrow">@banner.Eyebrow</span><h3>@banner.Title</h3><p>@banner.Body</p><span class="button primary small">@banner.ActionLabel ↗</span></div></div>
+                </div>
+                <div class="form-actions"><button class="button primary" type="submit">Save banner</button></div>
+            </EditForm>
+            @if (cmsMessage is not null) { <p class="success-text" role="status">@cmsMessage</p> }
+            @if (cmsError is not null) { <p class="error-text" role="alert">@cmsError</p> }
+        </section>
+    </section>
+</div>
+
+@code {
+    private CmsBanner banner = new() { Locale = "en", Eyebrow = "A marketplace with a point of view", Title = "Find the things that feel like you.", Body = "Meet independent sellers and discover pieces made to be kept, used and loved.", ActionLabel = "Explore the collection", ActionUrl = "/search" };
+    private CategoryDraft categoryDraft = new();
+    private List<Listing> pendingListings = [];
+    private List<SellerProfile> pendingSellers = [];
+    private List<MarketplaceOrder> recentOrders = [];
+    private int publishedCount, orderCount;
+    private decimal simulatedVolume;
+    private string? cmsMessage, cmsError, categoryMessage, categoryError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        banner = await Cms.GetBannerForEditingAsync("en") ?? banner;
+        pendingListings = await Db.Listings.AsNoTracking().Include(x => x.Seller).Where(x => x.Status == ListingStatus.PendingReview).OrderBy(x => x.CreatedAtUtc).ToListAsync();
+        pendingSellers = await Sellers.PendingAsync();
+        recentOrders = await Db.Orders.AsNoTracking().Include(x => x.Listing).OrderByDescending(x => x.CreatedAtUtc).Take(20).ToListAsync();
+        publishedCount = await Db.Listings.CountAsync(x => x.Status == ListingStatus.Published);
+        orderCount = await Db.Orders.CountAsync();
+        simulatedVolume = await Db.Payments.Where(x => x.Status == PaymentStatus.Confirmed).SumAsync(x => (decimal?)x.Amount) ?? 0;
+    }
+
+    private async Task CreateCategoryAsync()
+    {
+        try { await Catalog.CreateCategoryAsync(categoryDraft.Name, categoryDraft.Slug); categoryMessage = "Category created."; categoryError = null; categoryDraft = new(); }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException) { categoryError = ex.Message; }
+    }
+    private async Task ApproveListingAsync(Guid id) { await Listings.ReviewAsync(id, true); pendingListings = pendingListings.Where(x => x.Id != id).ToList(); publishedCount++; }
+    private async Task ApproveSellerAsync(Guid id) { await Sellers.ReviewAsync(id, true); pendingSellers = pendingSellers.Where(x => x.Id != id).ToList(); }
+    private async Task SaveBannerAsync()
+    {
+        try { banner = await Cms.SaveBannerAsync(banner); cmsMessage = "Banner saved. The published version is available on the homepage now."; cmsError = null; }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException) { cmsError = ex.Message; }
+    }
+    private sealed class CategoryDraft { public string Name { get; set; } = ""; public string Slug { get; set; } = ""; }
+}

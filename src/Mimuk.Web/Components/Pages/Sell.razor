@@ -1,0 +1,100 @@
+@page "/sell"
+@attribute [Authorize]
+@inject SellerService Sellers
+@inject ListingService Listings
+@inject MimukDbContext Db
+@inject IActorContext Actor
+@inject MarketplaceService Marketplace
+
+<PageTitle>Sell on Mimuk</PageTitle>
+<div class="page-wrap">
+    <h1 class="page-title">Make room for good finds.</h1>
+    @if (seller is null)
+    {
+        <EditForm Model="application" OnValidSubmit="ApplyAsync" class="form-card">
+            <DataAnnotationsValidator />
+            <span class="eyebrow">Become a seller</span><h2>Start your shop</h2>
+            <p>Seller profiles are reviewed before listings can be published.</p>
+            <label for="store-name">Shop name</label><InputText id="store-name" class="form-control" @bind-Value="application.StoreName" />
+            <label for="store-description">About your shop</label><InputTextArea id="store-description" class="form-control" @bind-Value="application.Description" />
+            <ValidationSummary />
+            <div class="form-actions"><button class="button primary" type="submit">Send for review</button></div>
+            @if (message is not null) { <p class="success-text" role="status">@message</p> }
+            @if (error is not null) { <p class="error-text" role="alert">@error</p> }
+        </EditForm>
+    }
+    else if (seller.Status != SellerStatus.Approved)
+    {
+        <div class="form-card"><span class="status-pill">@seller.Status</span><h2>Your shop is with our team</h2><p>We’ll review the seller profile before opening listing tools.</p></div>
+    }
+    else
+    {
+        <section class="admin-card seller-orders">
+            <div class="section-heading"><div><h2>Seller dashboard</h2><p>Orders placed for your published listings.</p></div><span class="status-pill">@sellerOrders.Count orders</span></div>
+            @if (sellerOrders.Count == 0) { <p class="product-meta">Orders will appear here after a buyer checks out.</p> }
+            else { <div class="table-wrap"><table class="admin-table"><thead><tr><th>Listing</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th></tr></thead><tbody>@foreach (var order in sellerOrders) { <tr><td>@order.Listing?.Title</td><td>@order.Status</td><td>@order.PaymentStatus</td><td>@order.DeliveryStatus</td><td>@order.Total.ToString("N2") @order.Currency</td></tr> }</tbody></table></div> }
+        </section>
+        <EditForm Model="draft" OnValidSubmit="SubmitListingAsync" class="form-card">
+            <DataAnnotationsValidator />
+            <span class="eyebrow">@seller.StoreName</span><h2>Submit a fixed-price listing</h2>
+            <label for="listing-title">Title</label><InputText id="listing-title" class="form-control" @bind-Value="draft.Title" />
+            <label for="listing-description">Description</label><InputTextArea id="listing-description" class="form-control" @bind-Value="draft.Description" />
+            <label for="listing-category">Category</label><InputSelect id="listing-category" class="form-control" @bind-Value="draft.CategoryId"><option value="@Guid.Empty">Choose a category</option>@foreach (var category in categories) { <option value="@category.Id">@category.Name</option> }</InputSelect>
+            <label for="listing-condition">Condition</label><InputText id="listing-condition" class="form-control" @bind-Value="draft.Condition" />
+            <label for="listing-price">Price (EUR)</label><InputNumber id="listing-price" class="form-control" @bind-Value="draft.Price" />
+            <ValidationSummary />
+            <div class="callout">Auctions and negotiated offers are planned for a later phase. Mimuk currently supports fixed-price listings.</div>
+            <div class="form-actions"><button class="button primary" type="submit">Submit for approval</button></div>
+            @if (message is not null) { <p class="success-text" role="status">@message</p> }
+            @if (error is not null) { <p class="error-text" role="alert">@error</p> }
+        </EditForm>
+    }
+</div>
+
+@code {
+    private SellerProfile? seller;
+    private List<CatalogCategory> categories = [];
+    private List<MarketplaceOrder> sellerOrders = [];
+    private SellerApplication application = new();
+    private ListingDraft draft = new();
+    private string? message;
+    private string? error;
+    protected override async Task OnInitializedAsync()
+    {
+        var userId = await Actor.GetUserIdAsync();
+        seller = await Db.Sellers.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId);
+        categories = await Db.Categories.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync();
+        if (seller?.Status == SellerStatus.Approved) sellerOrders = await Marketplace.SellerOrdersAsync();
+    }
+
+    private async Task ApplyAsync()
+    {
+        try { seller = await Sellers.ApplyAsync(application.StoreName, application.Description); message = "Your seller profile was sent for review."; }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException) { error = ex.Message; }
+    }
+
+    private async Task SubmitListingAsync()
+    {
+        try
+        {
+            await Listings.SubmitAsync(new Listing { CategoryId = draft.CategoryId, Title = draft.Title, Description = draft.Description, Condition = draft.Condition, Price = draft.Price, Currency = "EUR" });
+            message = "Your listing is waiting for administrator approval.";
+            draft = new ListingDraft();
+        }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException) { error = ex.Message; }
+    }
+
+    private sealed class SellerApplication
+    {
+        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(120)] public string StoreName { get; set; } = "";
+        [System.ComponentModel.DataAnnotations.StringLength(2000)] public string Description { get; set; } = "";
+    }
+    private sealed class ListingDraft
+    {
+        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(180)] public string Title { get; set; } = "";
+        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(5000)] public string Description { get; set; } = "";
+        [System.ComponentModel.DataAnnotations.Required] public string Condition { get; set; } = "";
+        [System.ComponentModel.DataAnnotations.Range(typeof(decimal), "0.01", "10000000")] public decimal Price { get; set; }
+        public Guid CategoryId { get; set; }
+    }
+}

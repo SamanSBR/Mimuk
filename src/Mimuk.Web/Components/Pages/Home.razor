@@ -1,0 +1,69 @@
+@page "/"
+@inject MarketplaceService Marketplace
+@inject CmsService Cms
+@inject MimukDbContext Db
+
+<PageTitle>Mimuk — thoughtful finds, from people who care</PageTitle>
+<div class="page-wrap">
+    <section class="hero">
+        <div class="hero-copy">
+            @if (banner is not null)
+            {
+                <span class="eyebrow">@banner.Eyebrow</span>
+                <h1>@banner.Title</h1>
+                <p>@banner.Body</p>
+                <div class="hero-actions"><a class="button primary" href="@banner.ActionUrl">@banner.ActionLabel <span aria-hidden="true">↗</span></a><span class="hero-note">A marketplace with a little more meaning.</span></div>
+            }
+            else
+            {
+                <span class="eyebrow">A marketplace with a point of view</span>
+                <h1>Find the things that feel like <em>you.</em></h1>
+                <p>Meet independent sellers and discover pieces made to be kept, used and loved.</p>
+                <div class="hero-actions"><a class="button primary" href="/search">Explore the collection <span aria-hidden="true">↗</span></a><span class="hero-note">Thoughtful finds, always.</span></div>
+            }
+        </div>
+        <div class="hero-art" aria-hidden="true"><div class="art-disc one"></div><div class="art-disc two"></div><div class="art-product"></div></div>
+    </section>
+
+    <form class="search-wrap" method="get" action="/search">
+        <label class="search-box"><span class="search-icon" aria-hidden="true">⌕</span><input name="q" placeholder="What are you looking for today?" aria-label="Search Mimuk" /><button class="button primary" type="submit">Search</button></label>
+    </form>
+
+    @if (categories.Count > 0)
+    {
+        <nav class="category-row" aria-label="Shop by category">
+            @foreach (var category in categories) { <a class="category-pill" href="/search?category=@category.Slug">@category.Name</a> }
+        </nav>
+    }
+
+    <section>
+        <div class="section-heading"><div><h2>Freshly found</h2><p>New pieces from sellers worth knowing.</p></div><a href="/search">See everything ↗</a></div>
+        @if (listings.Count > 0)
+        {
+            <div class="product-grid">@foreach (var listing in listings) { <ProductCard Listing="listing" /> }</div>
+        }
+        else
+        {
+            <div class="empty-state"><h2>Your next favourite thing is waiting</h2><p>New listings will appear here as sellers join Mimuk.</p><a class="text-link" href="/sell">Become one of our first sellers →</a></div>
+        }
+    </section>
+
+    <section class="trust-strip" aria-label="Mimuk marketplace values">
+        <div class="trust-item"><span class="trust-icon">⌂</span><div><strong>Independent by nature</strong><span>Discover small shops and makers.</span></div></div>
+        <div class="trust-item"><span class="trust-icon">♡</span><div><strong>Buying with confidence</strong><span>Every order starts with Mimuk checkout.</span></div></div>
+        <div class="trust-item"><span class="trust-icon">✧</span><div><strong>Made for good finds</strong><span>Less noise, more things you’ll love.</span></div></div>
+    </section>
+</div>
+
+@code {
+    private List<Listing> listings = [];
+    private List<CatalogCategory> categories = [];
+    private CmsBanner? banner;
+
+    protected override async Task OnInitializedAsync()
+    {
+        listings = await Marketplace.BrowseListingsAsync();
+        categories = await Db.Categories.AsNoTracking().Where(x => x.IsActive && x.ParentId == null).OrderBy(x => x.SortOrder).Take(8).ToListAsync();
+        banner = await Cms.GetPublishedBannerAsync(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+    }
+}

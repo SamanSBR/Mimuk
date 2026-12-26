@@ -8,6 +8,23 @@ namespace Mimuk.Web.Modules.Orders;
 
 public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, IPaymentProvider paymentProvider)
 {
+    public Task<List<Listing>> BrowseListingsAsync(string? query = null, string? categorySlug = null, CancellationToken cancellationToken = default)
+    {
+        var listings = db.Listings.AsNoTracking().Include(x => x.Seller).Include(x => x.Category)
+            .Where(x => x.Status == ListingStatus.Published);
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            var term = query.Trim();
+            listings = listings.Where(x => x.Title.Contains(term) || x.Description.Contains(term));
+        }
+        if (!string.IsNullOrWhiteSpace(categorySlug)) listings = listings.Where(x => x.Category!.Slug == categorySlug);
+        return listings.OrderByDescending(x => x.CreatedAtUtc).Take(24).ToListAsync(cancellationToken);
+    }
+
+    public Task<Listing?> GetListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
+        db.Listings.AsNoTracking().Include(x => x.Seller)
+            .SingleOrDefaultAsync(x => x.Id == listingId && x.Status == ListingStatus.Published, cancellationToken);
+
     public async Task<MarketplaceOrder> CreateOrderAsync(Guid listingId, CancellationToken cancellationToken = default)
     {
         var listing = await db.Listings.Include(x => x.Seller)
@@ -15,12 +32,13 @@ public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, I
             ?? throw new KeyNotFoundException("Listing was not found.");
         if (listing.Status != ListingStatus.Published || listing.SellingMethod != SellingMethod.FixedPrice)
             throw new DomainRuleException("This listing is not available for fixed-price purchase.");
-        if (listing.Seller?.UserId == actor.UserId) throw new DomainRuleException("A seller cannot buy their own listing.");
+        var buyerId = await actor.GetUserIdAsync();
+        if (listing.Seller?.UserId == buyerId) throw new DomainRuleException("A seller cannot buy their own listing.");
 
         var order = new MarketplaceOrder
         {
             ListingId = listing.Id,
-            BuyerId = actor.UserId,
+            BuyerId = buyerId,
             SellerId = listing.SellerId,
             Total = listing.Price,
             Currency = listing.Currency
@@ -37,7 +55,7 @@ public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, I
 
         var order = await db.Orders.SingleOrDefaultAsync(x => x.Id == orderId, cancellationToken)
             ?? throw new KeyNotFoundException("Order was not found.");
-        if (order.BuyerId != actor.UserId) throw new UnauthorizedAccessException("Only the buyer can pay this order.");
+        if (order.BuyerId != await actor.GetUserIdAsync()) throw new UnauthorizedAccessException("Only the buyer can pay this order.");
 
         var priorKey = await db.Payments.Include(x => x.Order)
             .SingleOrDefaultAsync(x => x.IdempotencyKey == idempotencyKey, cancellationToken);
@@ -47,7 +65,7 @@ public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, I
             return priorKey;
         }
 
-        var existing = await db.Payments.SingleOrDefaultAsync(x => x.OrderId == orderId, cancellationToken);
+        var existing = await db.Payments.SingleOrDefaultAsync(x => x.OrderId == orderId && x.Status == PaymentStatus.Confirmed, cancellationToken);
         if (existing is not null) return existing;
         if (order.Status != OrderStatus.Created || order.PaymentStatus != PaymentStatus.Pending)
             throw new DomainRuleException("Order is not awaiting payment.");
@@ -79,18 +97,24 @@ public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, I
         return payment;
     }
 
-    public Task<List<MarketplaceOrder>> BuyerOrdersAsync(CancellationToken cancellationToken = default) =>
-        db.Orders.AsNoTracking().Include(x => x.Listing).Where(x => x.BuyerId == actor.UserId)
+    public async Task<List<MarketplaceOrder>> BuyerOrdersAsync(CancellationToken cancellationToken = default)
+    {
+        var buyerId = await actor.GetUserIdAsync();
+        return await db.Orders.AsNoTracking().Include(x => x.Listing).Where(x => x.BuyerId == buyerId)
             .OrderByDescending(x => x.CreatedAtUtc).ToListAsync(cancellationToken);
+    }
 
-    public Task<List<MarketplaceOrder>> SellerOrdersAsync(CancellationToken cancellationToken = default) =>
-        db.Orders.AsNoTracking().Include(x => x.Listing)
-            .Where(x => x.Listing != null && x.Listing.Seller != null && x.Listing.Seller.UserId == actor.UserId)
+    public async Task<List<MarketplaceOrder>> SellerOrdersAsync(CancellationToken cancellationToken = default)
+    {
+        var sellerUserId = await actor.GetUserIdAsync();
+        return await db.Orders.AsNoTracking().Include(x => x.Listing)
+            .Where(x => x.Listing != null && x.Listing.Seller != null && x.Listing.Seller.UserId == sellerUserId)
             .OrderByDescending(x => x.CreatedAtUtc).ToListAsync(cancellationToken);
+    }
 
     public async Task<List<MarketplaceOrder>> AdminOrdersAsync(CancellationToken cancellationToken = default)
     {
-        if (!actor.IsAdministrator) throw new UnauthorizedAccessException("Administrator access is required.");
+        if (!await actor.IsAdministratorAsync()) throw new UnauthorizedAccessException("Administrator access is required.");
         return await db.Orders.AsNoTracking().Include(x => x.Listing)
             .OrderByDescending(x => x.CreatedAtUtc).ToListAsync(cancellationToken);
     }

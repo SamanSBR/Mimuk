@@ -9,15 +9,17 @@ Requirements: .NET 10 SDK and Docker Compose.
 ```sh
 docker compose up -d db
 dotnet restore Mimuk.slnx
-dotnet run --project src/Mimuk.Web
+MIMUK_ADMIN_EMAIL=admin@mimuk.local MIMUK_ADMIN_PASSWORD='Use-a-local-password-12!' dotnet run --project src/Mimuk.Web
 ```
 
-The app listens on the URL printed by `dotnet run`. Set `ConnectionStrings__Mimuk` to override the local PostgreSQL connection. Payments are simulated and no real money is processed. No default administrator or development passwords are seeded; create and assign accounts through a controlled local bootstrap process before enabling administrative use.
+The app listens on the URL printed by `dotnet run`. Set `ConnectionStrings__Mimuk` to override the local PostgreSQL connection. The administrator is created only in Development when both `MIMUK_ADMIN_EMAIL` and `MIMUK_ADMIN_PASSWORD` are set; use a private local password that meets Identity’s complexity rules. The example command registers `admin@mimuk.local`. Register buyer and seller test accounts through `/Identity/Account/Register`. Apply as a seller, approve the profile in Admin Studio, then submit and approve a fixed-price listing. Payments are simulated and no real money is processed.
 
 ## Architecture
 
 See [docs/architecture.md](docs/architecture.md) for module boundaries, decisions, and risks. There is one deployable application and one database. Domain modules own their rules and expose application services; cross-module workflows are coordinated in application services. PostgreSQL and ASP.NET Core Identity are the intended persistence and authentication providers.
 
-## Current scope
+## Phase 1 status
 
-The first implementation slice establishes the project structure, architecture decisions, and persistence dependencies. Features are added in reviewable parts, each with a local commit. The acceptance workflow, identity setup, responsive UI, and business-rule tests are tracked as implementation work rather than claimed as complete here.
+Implemented: ASP.NET Core Identity, category creation, seller application and approval, fixed-price listing submission and approval, public search, buyer checkout, customer orders, simulated payment records, and editable multilingual homepage banners. A published banner is read from PostgreSQL on each homepage request. Release build and automated business-rule tests are part of local verification.
+
+Current limitations: development startup uses EF Core `EnsureCreated`; production migrations and deployment bootstrap are not provided yet. There is no real payment provider, shipment tracking integration, seller payout, dispute workflow, media library, auction engine, negotiated offers, or email delivery. Browser/device acceptance could not run in this workspace when Docker and browser runtimes were unavailable; the data-backed acceptance path still needs a local run against PostgreSQL.

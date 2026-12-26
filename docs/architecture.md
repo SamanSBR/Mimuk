@@ -40,3 +40,11 @@ Mimuk needs a trustworthy multi-seller marketplace with a centrally controlled p
 ## Phase 1 verification target
 
 Administrator creates a category, seller submits a fixed-price listing, administrator approves it, buyer places and simulates payment for an order, and all three dashboards show the same persisted order. An administrator publishes a homepage banner through CMS and the homepage reads published content without a rebuild. Business-rule tests cover ownership, authorization, valid transitions, and duplicate payment confirmation.
+
+## Implementation notes
+
+- PostgreSQL is configured with EF Core. Development startup creates the initial schema with `EnsureCreated`; this is intentionally a local convenience and is not a production schema migration strategy.
+- The application has service-level checks for seller ownership, administrator-only moderation and CMS writes, buyer-only payment, server-side price snapshots, one payment record per order, and unique payment idempotency keys.
+- The simulated provider confirms immediately. The local browser experience labels this clearly and does not process funds.
+- The browser pages currently use Persian/English locale selection and direction, and structured homepage banners. Full resource-based translation, physical-device review, and complete admin modules remain work items.
+- Payment confirmation is protected by unique database indexes and an existing-payment lookup. A production external provider still needs callback authentication, transaction/outbox handling, reconciliation, and robust concurrent retry recovery.

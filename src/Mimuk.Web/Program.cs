@@ -4,20 +4,26 @@ using Microsoft.EntityFrameworkCore;
 using Mimuk.Web.Infrastructure;
 using Mimuk.Web.Modules.Identity;
 using Mimuk.Web.Modules.Cms;
+using Mimuk.Web.Modules.Catalog;
 using Mimuk.Web.Modules.Listings;
 using Mimuk.Web.Modules.Orders;
 using Mimuk.Web.Modules.Payments;
+using Mimuk.Web.Modules.Sellers;
+using Microsoft.AspNetCore.Localization;
+using System.Globalization;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddRazorPages();
+builder.Services.AddCascadingAuthenticationState();
 
 var connectionString = builder.Configuration.GetConnectionString("Mimuk")
     ?? "Host=localhost;Database=mimuk;Username=mimuk;Password=local-dev-only";
 builder.Services.AddDbContext<MimukDbContext>(options => options.UseNpgsql(connectionString));
-builder.Services.AddIdentityCore<ApplicationUser>(options =>
+builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     {
         options.User.RequireUniqueEmail = true;
         options.Password.RequiredLength = 12;
@@ -25,20 +31,25 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     })
     .AddRoles<IdentityRole<Guid>>()
-    .AddEntityFrameworkStores<MimukDbContext>()
-    .AddSignInManager()
-    .AddDefaultTokenProviders();
-builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
-    .AddIdentityCookies();
+    .AddEntityFrameworkStores<MimukDbContext>();
 builder.Services.AddAuthorization();
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<IActorContext, HttpActorContext>();
+builder.Services.AddScoped<IActorContext, BlazorActorContext>();
 builder.Services.AddScoped<ListingService>();
 builder.Services.AddScoped<MarketplaceService>();
 builder.Services.AddScoped<CmsService>();
+builder.Services.AddScoped<CatalogService>();
+builder.Services.AddScoped<SellerService>();
 builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
 
 var app = builder.Build();
+
+var supportedCultures = new[] { new CultureInfo("en"), new CultureInfo("fa") };
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture("en"),
+    SupportedCultures = supportedCultures,
+    SupportedUICultures = supportedCultures
+});
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -51,7 +62,41 @@ app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+app.MapRazorPages();
+app.MapGet("/culture/{culture}", (string culture, string? returnUrl, HttpContext httpContext) =>
+{
+    if (culture is not ("en" or "fa")) return Results.BadRequest();
+    httpContext.Response.Cookies.Append(CookieRequestCultureProvider.DefaultCookieName,
+        CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(culture)),
+        new CookieOptions { Expires = DateTimeOffset.UtcNow.AddYears(1), IsEssential = true, SameSite = SameSiteMode.Lax });
+    return Results.LocalRedirect(string.IsNullOrWhiteSpace(returnUrl) || !returnUrl.StartsWith('/') || returnUrl.StartsWith("//") ? "/" : returnUrl);
+});
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+
+if (app.Environment.IsDevelopment())
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<MimukDbContext>();
+    await db.Database.EnsureCreatedAsync();
+    var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+    foreach (var role in new[] { "Administrator", "Seller", "Buyer" })
+        if (!await roles.RoleExistsAsync(role)) await roles.CreateAsync(new IdentityRole<Guid>(role));
+
+    var email = app.Configuration["MIMUK_ADMIN_EMAIL"];
+    var password = app.Configuration["MIMUK_ADMIN_PASSWORD"];
+    if (!string.IsNullOrWhiteSpace(email) && !string.IsNullOrWhiteSpace(password))
+    {
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await users.FindByEmailAsync(email);
+        if (user is null)
+        {
+            user = new ApplicationUser { UserName = email, Email = email, DisplayName = "Mimuk Administrator", EmailConfirmed = true };
+            var result = await users.CreateAsync(user, password);
+            if (!result.Succeeded) throw new InvalidOperationException(string.Join("; ", result.Errors.Select(x => x.Description)));
+        }
+        if (!await users.IsInRoleAsync(user, "Administrator")) await users.AddToRoleAsync(user, "Administrator");
+    }
+}
 
 app.Run();

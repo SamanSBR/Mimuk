@@ -9,7 +9,8 @@ public sealed class ListingService(MimukDbContext db, IActorContext actor)
 {
     public async Task<Listing> SubmitAsync(Listing listing, CancellationToken cancellationToken = default)
     {
-        var seller = await db.Sellers.SingleOrDefaultAsync(x => x.UserId == actor.UserId, cancellationToken)
+        var userId = await actor.GetUserIdAsync();
+        var seller = await db.Sellers.SingleOrDefaultAsync(x => x.UserId == userId, cancellationToken)
             ?? throw new UnauthorizedAccessException("An approved seller profile is required.");
         if (seller.Status != SellerStatus.Approved) throw new UnauthorizedAccessException("Seller account is not approved.");
         listing.SellerId = seller.Id;
@@ -21,15 +22,15 @@ public sealed class ListingService(MimukDbContext db, IActorContext actor)
 
     public async Task ReviewAsync(Guid listingId, bool approve, string? reason = null, CancellationToken cancellationToken = default)
     {
-        RequireAdministrator();
+        await RequireAdministratorAsync();
         var listing = await db.Listings.SingleOrDefaultAsync(x => x.Id == listingId, cancellationToken)
             ?? throw new KeyNotFoundException("Listing was not found.");
         if (approve) listing.Approve(); else listing.Reject(reason ?? "");
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private void RequireAdministrator()
+    private async Task RequireAdministratorAsync()
     {
-        if (!actor.IsAdministrator) throw new UnauthorizedAccessException("Administrator access is required.");
+        if (!await actor.IsAdministratorAsync()) throw new UnauthorizedAccessException("Administrator access is required.");
     }
 }

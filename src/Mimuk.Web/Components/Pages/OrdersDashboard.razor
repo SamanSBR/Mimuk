@@ -1,0 +1,21 @@
+@page "/account/orders"
+@attribute [Authorize]
+@inject MarketplaceService Marketplace
+
+<PageTitle>My orders | Mimuk</PageTitle>
+<div class="page-wrap">
+    <h1 class="page-title">My Mimuk</h1>
+    <div class="section-heading"><div><h2>Your orders</h2><p>Payment, delivery, and order progress in one place.</p></div></div>
+    @if (orders.Count == 0) { <div class="empty-state"><h2>Your story starts with a good find</h2><p>Orders you place will appear here.</p><a class="button primary" href="/search">Discover listings</a></div> }
+    else
+    {
+        <div class="admin-card table-wrap"><table class="admin-table"><thead><tr><th>Item</th><th>Placed</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th></tr></thead><tbody>
+        @foreach (var order in orders) { <tr><td>@order.Listing?.Title</td><td>@order.CreatedAtUtc.ToLocalTime().ToString("d")</td><td><span class="status-pill">@order.Status</span></td><td>@order.PaymentStatus</td><td>@order.DeliveryStatus</td><td>@order.Total.ToString("N2") @order.Currency</td></tr> }
+        </tbody></table></div>
+    }
+</div>
+
+@code {
+    private List<MarketplaceOrder> orders = [];
+    protected override async Task OnInitializedAsync() => orders = await Marketplace.BuyerOrdersAsync();
+}
