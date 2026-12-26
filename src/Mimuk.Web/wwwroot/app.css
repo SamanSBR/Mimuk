@@ -20,3 +20,6 @@
 @media(max-width:900px){.header-search{width:min(210px,25vw)}.topbar{gap:16px}}
 @media(max-width:640px){.header-search{width:40px;height:40px;padding:0;justify-content:center;border-color:transparent;background:transparent}.header-search input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.header-search button{display:none}.header-search span{font-size:23px}.route-state{margin:46px auto;padding:38px 20px}.identity-shell{padding-top:30px}.identity-card{padding:23px 19px}}
 @media(min-width:641px) and (max-width:900px){.topbar .main-nav{display:none}}
+@media(min-width:901px){.admin-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.identity-card .remember-field{display:flex;align-items:center;gap:9px;font-weight:500}.identity-card .remember-field input{width:17px;height:17px}.identity-switch{padding-top:12px;border-top:1px solid var(--line);font-size:13px}
+.identity-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}.identity-brand{margin:0}.identity-controls{display:flex;align-items:center;gap:12px}.identity-controls>a{color:var(--muted);font-size:13px;font-weight:700}.identity-shell{padding-top:34px}.identity-message h1{margin-top:14px}.identity-message .form-actions{margin-top:22px}

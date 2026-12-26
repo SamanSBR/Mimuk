@@ -9,11 +9,10 @@
 </head>
 <body class="identity-page">
   <main class="identity-shell">
-    <a class="brand identity-brand" href="/"><span class="brand-mark">m</span><span>mimuk</span></a>
+    <header class="identity-header"><a class="brand identity-brand" href="/"><span class="brand-mark">m</span><span>mimuk</span></a><div class="identity-controls"><a href="/culture/@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "en" : "fa")?returnUrl=@Context.Request.Path" aria-label="Switch language">@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "EN" : "فا")</a><button type="button" class="icon-button theme-toggle" onclick="MimukTheme.toggle()" aria-label="Toggle color theme">◐</button></div></header>
     <section class="identity-card">@RenderBody()</section>
     <a class="identity-back" href="/">← Back to Mimuk</a>
   </main>
   <script src="/theme.js"></script>
-  @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
