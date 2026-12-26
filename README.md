@@ -77,3 +77,7 @@ export MIMUK_TEST_POSTGRES='Host=localhost;Database=mimuk_tests;Username=mimuk;P
 dotnet build Mimuk.slnx -c Release
 dotnet test Mimuk.slnx -c Release --no-build
 ```
+
+## Media development status
+
+See [Mission 2A status](docs/mission-2a.md). Media processing requires `ffmpeg` and `ffprobe`. Private variants default to `src/Mimuk.Web/App_Data/media`, or set `Media__Root` to an absolute location. Apply migrations with `dotnet ef database update --project src/Mimuk.Web` before startup.
