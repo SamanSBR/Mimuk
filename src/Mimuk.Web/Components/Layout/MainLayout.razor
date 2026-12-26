@@ -41,13 +41,14 @@
         </nav>
         <span>© 2026 Mimuk</span>
     </footer>
+    <form id="personalize-antiforgery" method="post" hidden><AntiforgeryToken /></form>
     <dialog id="personalize-dialog" class="personalize-dialog" aria-labelledby="personalize-title">
         <div class="personalize-panel">
             <header class="personalize-header">
                 <div>
                     <span class="eyebrow">@ChatView.T("Make it yours","برای خودت تنظیم کن")</span>
                     <h2 id="personalize-title">@ChatView.T("Personalize Mimuk","شخصی‌سازی میموک")</h2>
-                    <p>@ChatView.T("Choose a preset and accent. Changes are saved on this device.","یک طرح و رنگ انتخاب کنید. تنظیمات روی این دستگاه ذخیره می‌شوند.")</p>
+                    <p>@ChatView.T("Choose a preset and accent. Signed-in changes follow your account.","یک طرح و رنگ انتخاب کنید. تنظیمات حساب شما در همه دستگاه‌ها اعمال می‌شود.")</p>
                 </div>
                 <button class="personalize-close" type="button" aria-label="@ChatView.T("Close personalization","بستن شخصی‌سازی")">×</button>
             </header>

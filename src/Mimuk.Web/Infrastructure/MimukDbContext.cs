@@ -38,6 +38,7 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<ApplicationUser>(e => e.Property(x => x.UiPreferencesJson).HasMaxLength(512));
         Conversation.Configure(builder);
         Modules.Community.Community.Configure(builder);
         builder.HasDbFunction(typeof(Modules.Discovery.DiscoveryText).GetMethod(nameof(Modules.Discovery.DiscoveryText.NormalizeIndexed))!)

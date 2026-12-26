@@ -1,6 +1,8 @@
 using Mimuk.Web.Modules.Community;
 using Mimuk.Web.Modules.Messaging;
 using Microsoft.AspNetCore.Components.Server.Circuits;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Mvc;
 using Mimuk.Web.Components;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +19,7 @@ using Mimuk.Web.Modules.Media;
 using Mimuk.Web.Modules.Discovery;
 using Microsoft.AspNetCore.Localization;
 using System.Globalization;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 if (args.Contains("--seed-demo-data", StringComparer.Ordinal))
@@ -87,6 +90,30 @@ app.MapGet("/media/{id:guid}/{variant}", MediaAccess.PublicAsync);
 app.MapGet("/media/private/{id:guid}/{variant}", MediaAccess.OwnerPreviewAsync).RequireAuthorization();
 app.MapGet("/admin/media/{id:guid}/{variant}", MediaAccess.PreviewAsync)
     .RequireAuthorization(policy => policy.RequireRole("Administrator"));
+app.MapGet("/api/ui-preferences", async (HttpContext context, MimukDbContext db) =>
+{
+    var userId = SignedInUserId(context);
+    if (userId is not Guid id) return Results.Unauthorized();
+    var preferencesJson = await db.Users.AsNoTracking()
+        .Where(x => x.Id == id)
+        .Select(x => x.UiPreferencesJson)
+        .SingleOrDefaultAsync();
+    return UiPreferences.TryParse(preferencesJson, out var preferences)
+        ? Results.Ok(preferences)
+        : Results.NoContent();
+}).RequireAuthorization();
+app.MapPut("/api/ui-preferences", async ([FromBody] UiPreferences preferences, HttpContext context, MimukDbContext db) =>
+{
+    var userId = SignedInUserId(context);
+    if (userId is not Guid id) return Results.Unauthorized();
+    if (!UiPreferences.TryCreate(preferences.Preset, preferences.Accent, out var validated))
+        return Results.BadRequest();
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id);
+    if (user is null) return Results.Unauthorized();
+    user.UiPreferencesJson = validated!.Serialize();
+    await db.SaveChangesAsync(context.RequestAborted);
+    return Results.Ok(validated);
+}).RequireAuthorization().WithMetadata(new RequireAntiforgeryTokenAttribute());
 app.MapStaticAssets();
 app.MapRazorPages();
 app.MapGet("/culture/{culture}", (string culture, string? returnUrl, HttpContext httpContext) =>
@@ -171,3 +198,6 @@ else
 }
 
 app.Run();
+
+static Guid? SignedInUserId(HttpContext context) =>
+    Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
