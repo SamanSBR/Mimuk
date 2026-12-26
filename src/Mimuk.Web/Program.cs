@@ -13,6 +13,8 @@ using Microsoft.AspNetCore.Localization;
 using System.Globalization;
 
 var builder = WebApplication.CreateBuilder(args);
+if (args.Contains("--seed-demo-data", StringComparer.Ordinal))
+    builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
@@ -26,7 +28,16 @@ builder.Services.AddDbContext<MimukDbContext>(options => options.UseNpgsql(conne
 builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     {
         options.User.RequireUniqueEmail = true;
-        options.Password.RequiredLength = 12;
+        if (builder.Environment.IsDevelopment())
+        {
+            options.Password.RequiredLength = 4;
+            options.Password.RequireDigit = false;
+            options.Password.RequireLowercase = false;
+            options.Password.RequireUppercase = false;
+            options.Password.RequireNonAlphanumeric = false;
+            options.SignIn.RequireConfirmedAccount = false;
+        }
+        else options.Password.RequiredLength = 12;
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     })
@@ -71,17 +82,32 @@ app.MapGet("/culture/{culture}", (string culture, string? returnUrl, HttpContext
         new CookieOptions { Expires = DateTimeOffset.UtcNow.AddYears(1), IsEssential = true, SameSite = SameSiteMode.Lax });
     return Results.LocalRedirect(string.IsNullOrWhiteSpace(returnUrl) || !returnUrl.StartsWith('/') || returnUrl.StartsWith("//") ? "/" : returnUrl);
 });
+app.MapGet("/favicon.ico", () => Results.Redirect("/mimuk.svg"));
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 if (app.Environment.IsDevelopment())
 {
+    if (args.Contains("--seed-demo-data", StringComparer.Ordinal) &&
+        !args.Contains("--confirm-demo-seed", StringComparer.Ordinal))
+        throw new InvalidOperationException("Demo seeding is additive and idempotent. Repeat with --confirm-demo-seed to confirm writing demo records to the configured Development database.");
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<MimukDbContext>();
     await db.Database.EnsureCreatedAsync();
     var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
     foreach (var role in new[] { "Administrator", "Seller", "Buyer" })
         if (!await roles.RoleExistsAsync(role)) await roles.CreateAsync(new IdentityRole<Guid>(role));
+
+    if (args.Contains("--seed-demo-data", StringComparer.Ordinal))
+    {
+        var seeder = new Mimuk.Web.Infrastructure.Seeding.DemoDataSeeder(
+            db,
+            scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
+            roles);
+        await seeder.SeedAsync();
+        Console.WriteLine("Mimuk demo data generated. Existing records were preserved.");
+        return;
+    }
 
     var email = app.Configuration["MIMUK_ADMIN_EMAIL"];
     var password = app.Configuration["MIMUK_ADMIN_PASSWORD"];

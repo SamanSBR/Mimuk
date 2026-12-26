@@ -14,7 +14,10 @@
     <section class="admin-content">
         <div class="section-heading"><div><span class="eyebrow">Mimuk operations</span><h1 class="page-title">Admin studio</h1><p>Keep the marketplace considered, clear, and moving.</p></div><span class="status-pill">Administrator</span></div>
         <div class="product-grid admin-metrics">
+            <div class="admin-card"><span class="product-meta">Registered users</span><strong class="metric-value">@userCount</strong></div>
+            <div class="admin-card"><span class="product-meta">Active sellers</span><strong class="metric-value">@activeSellerCount</strong></div>
             <div class="admin-card"><span class="product-meta">Published listings</span><strong class="metric-value">@publishedCount</strong></div>
+            <div class="admin-card"><span class="product-meta">Pending listings</span><strong class="metric-value">@pendingListings.Count</strong></div>
             <div class="admin-card"><span class="product-meta">Orders</span><strong class="metric-value">@orderCount</strong></div>
             <div class="admin-card"><span class="product-meta">Simulated volume</span><strong class="metric-value">@simulatedVolume.ToString("N2") EUR</strong></div>
             <div class="admin-card"><span class="product-meta">Sellers to review</span><strong class="metric-value">@pendingSellers.Count</strong></div>
@@ -93,7 +96,7 @@
     private List<Listing> pendingListings = [];
     private List<SellerProfile> pendingSellers = [];
     private List<MarketplaceOrder> recentOrders = [];
-    private int publishedCount, orderCount;
+    private int publishedCount, orderCount, userCount, activeSellerCount;
     private decimal simulatedVolume;
     private string? cmsMessage, cmsError, categoryMessage, categoryError;
 
@@ -105,6 +108,8 @@
         recentOrders = await Db.Orders.AsNoTracking().Include(x => x.Listing).OrderByDescending(x => x.CreatedAtUtc).Take(20).ToListAsync();
         publishedCount = await Db.Listings.CountAsync(x => x.Status == ListingStatus.Published);
         orderCount = await Db.Orders.CountAsync();
+        userCount = await Db.Users.CountAsync();
+        activeSellerCount = await Db.Sellers.CountAsync(x => x.Status == SellerStatus.Approved);
         simulatedVolume = await Db.Payments.Where(x => x.Status == PaymentStatus.Confirmed).SumAsync(x => (decimal?)x.Amount) ?? 0;
     }
 
