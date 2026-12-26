@@ -10,6 +10,7 @@ using Mimuk.Web.Modules.Listings;
 using Mimuk.Web.Modules.Orders;
 using Mimuk.Web.Modules.Payments;
 using Mimuk.Web.Modules.Sellers;
+using Mimuk.Web.Modules.Media;
 using Microsoft.AspNetCore.Localization;
 using System.Globalization;
 
@@ -36,6 +37,9 @@ builder.Services.AddScoped<CmsService>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<SellerService>();
 builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
+builder.Services.AddSingleton<IMediaStorage, LocalMediaStorage>();
+builder.Services.AddSingleton<MediaProcessor>();
+builder.Services.AddScoped<MediaService>();
 
 var app = builder.Build();
 
@@ -57,6 +61,17 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
+app.MapGet("/media/{id:guid}/{variant}", async (Guid id, string variant, MimukDbContext db, IMediaStorage storage, HttpContext context) =>
+{
+    if (variant is not ("thumb" or "card" or "detail" or "large")) return Results.NotFound();
+    var asset = await db.MediaAssets.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
+    if (asset is null || asset.Status != MediaStatus.Approved ||
+        !await db.ListingMedia.AnyAsync(x => x.AssetId == id && x.Asset.Status == MediaStatus.Approved && x.ListingId != Guid.Empty && x.Asset.Listings.Any(y => y.ListingId == x.ListingId)))
+        return Results.NotFound();
+    if (!await db.Listings.AnyAsync(x => db.ListingMedia.Any(y => y.AssetId == id && y.ListingId == x.Id) && x.Status == Mimuk.Web.Modules.Marketplace.ListingStatus.Published && x.Seller!.Status == Mimuk.Web.Modules.Marketplace.SellerStatus.Approved)) return Results.NotFound();
+    try { return Results.File(await storage.OpenReadAsync(asset.StorageKey, variant, context.RequestAborted), "image/webp", lastModified: asset.CreatedAtUtc, entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue("\"" + asset.Id.ToString("N") + "\"")); }
+    catch (FileNotFoundException) { return Results.NotFound(); }
+});
 app.MapStaticAssets();
 app.MapRazorPages();
 app.MapGet("/culture/{culture}", (string culture, string? returnUrl, HttpContext httpContext) =>

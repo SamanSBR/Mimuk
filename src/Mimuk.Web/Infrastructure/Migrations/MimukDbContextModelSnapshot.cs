@@ -367,6 +367,114 @@ namespace Mimuk.Web.Infrastructure.Migrations
                     b.ToTable("listings", (string)null);
                 });
 
+            modelBuilder.Entity("Mimuk.Web.Modules.Media.ListingMedia", b =>
+                {
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsCover")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ListingId", "AssetId");
+
+                    b.HasIndex("AssetId");
+
+                    b.HasIndex("ListingId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_listing_media_cover")
+                        .HasFilter("\"IsCover\"");
+
+                    b.HasIndex("ListingId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("listing_media", (string)null);
+                });
+
+            modelBuilder.Entity("Mimuk.Web.Modules.Media.MediaAsset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ByteCount")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId", "Status");
+
+                    b.ToTable("media_assets", (string)null);
+                });
+
+            modelBuilder.Entity("Mimuk.Web.Modules.Media.MediaAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId", "OccurredAtUtc");
+
+                    b.ToTable("media_audit", (string)null);
+                });
+
             modelBuilder.Entity("Mimuk.Web.Modules.Orders.MarketplaceOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -603,6 +711,23 @@ namespace Mimuk.Web.Infrastructure.Migrations
                     b.Navigation("Seller");
                 });
 
+            modelBuilder.Entity("Mimuk.Web.Modules.Media.ListingMedia", b =>
+                {
+                    b.HasOne("Mimuk.Web.Modules.Media.MediaAsset", "Asset")
+                        .WithMany("Listings")
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mimuk.Web.Modules.Listings.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Asset");
+                });
+
             modelBuilder.Entity("Mimuk.Web.Modules.Orders.MarketplaceOrder", b =>
                 {
                     b.HasOne("Mimuk.Web.Modules.Identity.ApplicationUser", "Buyer")
@@ -647,6 +772,11 @@ namespace Mimuk.Web.Infrastructure.Migrations
             modelBuilder.Entity("Mimuk.Web.Modules.Catalog.CatalogCategory", b =>
                 {
                     b.Navigation("Children");
+                });
+
+            modelBuilder.Entity("Mimuk.Web.Modules.Media.MediaAsset", b =>
+                {
+                    b.Navigation("Listings");
                 });
 #pragma warning restore 612, 618
         }

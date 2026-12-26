@@ -7,6 +7,7 @@ using Mimuk.Web.Modules.Listings;
 using Mimuk.Web.Modules.Orders;
 using Mimuk.Web.Modules.Payments;
 using Mimuk.Web.Modules.Sellers;
+using Mimuk.Web.Modules.Media;
 
 namespace Mimuk.Web.Infrastructure;
 
@@ -19,6 +20,9 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
     public DbSet<MarketplaceOrder> Orders => Set<MarketplaceOrder>();
     public DbSet<PaymentRecord> Payments => Set<PaymentRecord>();
     public DbSet<FinancialEvent> FinancialEvents => Set<FinancialEvent>();
+    public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
+    public DbSet<ListingMedia> ListingMedia => Set<ListingMedia>();
+    public DbSet<MediaAudit> MediaAudit => Set<MediaAudit>();
     public DbSet<CmsBanner> CmsBanners => Set<CmsBanner>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -67,6 +71,31 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
             e.ToTable("financial_events");
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.Property(x => x.EventType).HasMaxLength(80).IsRequired();
+        });
+        builder.Entity<MediaAsset>(e =>
+        {
+            e.ToTable("media_assets");
+            e.HasIndex(x => x.StorageKey).IsUnique();
+            e.HasIndex(x => new { x.OwnerId, x.Status });
+            e.Property(x => x.StorageKey).HasMaxLength(80);
+            e.Property(x => x.ContentType).HasMaxLength(40);
+            e.Property(x => x.RejectionReason).HasMaxLength(500);
+        });
+        builder.Entity<ListingMedia>(e =>
+        {
+            e.ToTable("listing_media");
+            e.HasKey(x => new { x.ListingId, x.AssetId });
+            e.HasIndex(x => new { x.ListingId, x.Position }).IsUnique();
+            e.HasIndex(x => x.ListingId).IsUnique().HasFilter("\"IsCover\"").HasDatabaseName("IX_listing_media_cover");
+            e.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Asset).WithMany(x => x.Listings).HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<MediaAudit>(e =>
+        {
+            e.ToTable("media_audit");
+            e.HasIndex(x => new { x.AssetId, x.OccurredAtUtc });
+            e.Property(x => x.Action).HasMaxLength(40);
+            e.Property(x => x.Reason).HasMaxLength(500);
         });
         builder.Entity<CmsBanner>(e =>
         {
