@@ -4,13 +4,16 @@
     const dark = value === 'dark';
     document.documentElement.classList.toggle('theme-dark', dark);
     document.querySelectorAll('.theme-toggle').forEach(button => {
-      button.textContent = dark ? '☼' : '◐';
+      // Blazor can replace these buttons. Avoid triggering our own childList observer.
+      const glyph = dark ? '☼' : '◐';
+      if (button.textContent !== glyph) button.textContent = glyph;
       button.setAttribute('aria-pressed', String(dark));
       button.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
     });
   };
-  const saved = localStorage.getItem(key);
-  apply(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  const refresh = () => apply(localStorage.getItem(key) ||
+    (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  refresh();
   window.MimukTheme = { toggle() {
     const next = document.documentElement.classList.contains('theme-dark') ? 'light' : 'dark';
     localStorage.setItem(key, next);
@@ -22,5 +25,5 @@
     form.classList.add('is-open');
     form.querySelector('input')?.focus();
   }};
-  new MutationObserver(() => apply(localStorage.getItem(key) || 'light')).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(refresh).observe(document.body, { childList: true, subtree: true });
 })();
