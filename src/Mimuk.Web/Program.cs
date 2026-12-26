@@ -3,6 +3,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Mimuk.Web.Infrastructure;
 using Mimuk.Web.Modules.Identity;
+using Mimuk.Web.Modules.Cms;
+using Mimuk.Web.Modules.Listings;
+using Mimuk.Web.Modules.Orders;
+using Mimuk.Web.Modules.Payments;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,6 +31,12 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
     .AddIdentityCookies();
 builder.Services.AddAuthorization();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IActorContext, HttpActorContext>();
+builder.Services.AddScoped<ListingService>();
+builder.Services.AddScoped<MarketplaceService>();
+builder.Services.AddScoped<CmsService>();
+builder.Services.AddScoped<IPaymentProvider, SimulatedPaymentProvider>();
 
 var app = builder.Build();
 

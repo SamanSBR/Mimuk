@@ -1,0 +1,97 @@
+using Microsoft.EntityFrameworkCore;
+using Mimuk.Web.Infrastructure;
+using Mimuk.Web.Modules.Listings;
+using Mimuk.Web.Modules.Marketplace;
+using Mimuk.Web.Modules.Payments;
+
+namespace Mimuk.Web.Modules.Orders;
+
+public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, IPaymentProvider paymentProvider)
+{
+    public async Task<MarketplaceOrder> CreateOrderAsync(Guid listingId, CancellationToken cancellationToken = default)
+    {
+        var listing = await db.Listings.Include(x => x.Seller)
+            .SingleOrDefaultAsync(x => x.Id == listingId, cancellationToken)
+            ?? throw new KeyNotFoundException("Listing was not found.");
+        if (listing.Status != ListingStatus.Published || listing.SellingMethod != SellingMethod.FixedPrice)
+            throw new DomainRuleException("This listing is not available for fixed-price purchase.");
+        if (listing.Seller?.UserId == actor.UserId) throw new DomainRuleException("A seller cannot buy their own listing.");
+
+        var order = new MarketplaceOrder
+        {
+            ListingId = listing.Id,
+            BuyerId = actor.UserId,
+            SellerId = listing.SellerId,
+            Total = listing.Price,
+            Currency = listing.Currency
+        };
+        db.Orders.Add(order);
+        await db.SaveChangesAsync(cancellationToken);
+        return order;
+    }
+
+    public async Task<PaymentRecord> PayAsync(Guid orderId, string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        if (idempotencyKey.Length is < 16 or > 128)
+            throw new DomainRuleException("Payment idempotency key must be between 16 and 128 characters.");
+
+        var order = await db.Orders.SingleOrDefaultAsync(x => x.Id == orderId, cancellationToken)
+            ?? throw new KeyNotFoundException("Order was not found.");
+        if (order.BuyerId != actor.UserId) throw new UnauthorizedAccessException("Only the buyer can pay this order.");
+
+        var priorKey = await db.Payments.Include(x => x.Order)
+            .SingleOrDefaultAsync(x => x.IdempotencyKey == idempotencyKey, cancellationToken);
+        if (priorKey is not null)
+        {
+            if (priorKey.OrderId != orderId) throw new DomainRuleException("This idempotency key belongs to a different order.");
+            return priorKey;
+        }
+
+        var existing = await db.Payments.SingleOrDefaultAsync(x => x.OrderId == orderId, cancellationToken);
+        if (existing is not null) return existing;
+        if (order.Status != OrderStatus.Created || order.PaymentStatus != PaymentStatus.Pending)
+            throw new DomainRuleException("Order is not awaiting payment.");
+
+        var providerResult = await paymentProvider.ConfirmAsync(order.Id, order.Total, order.Currency, idempotencyKey, cancellationToken);
+        var payment = new PaymentRecord
+        {
+            OrderId = order.Id,
+            IdempotencyKey = idempotencyKey,
+            ProviderReference = providerResult.Reference,
+            Amount = order.Total,
+            Currency = order.Currency,
+            Status = providerResult.Confirmed ? PaymentStatus.Confirmed : PaymentStatus.Failed
+        };
+        db.Payments.Add(payment);
+        if (providerResult.Confirmed)
+        {
+            order.ConfirmPayment();
+            db.FinancialEvents.Add(new FinancialEvent
+            {
+                OrderId = order.Id,
+                PaymentId = payment.Id,
+                EventType = "SimulatedPaymentConfirmed",
+                Amount = order.Total,
+                Currency = order.Currency
+            });
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return payment;
+    }
+
+    public Task<List<MarketplaceOrder>> BuyerOrdersAsync(CancellationToken cancellationToken = default) =>
+        db.Orders.AsNoTracking().Include(x => x.Listing).Where(x => x.BuyerId == actor.UserId)
+            .OrderByDescending(x => x.CreatedAtUtc).ToListAsync(cancellationToken);
+
+    public Task<List<MarketplaceOrder>> SellerOrdersAsync(CancellationToken cancellationToken = default) =>
+        db.Orders.AsNoTracking().Include(x => x.Listing)
+            .Where(x => x.Listing != null && x.Listing.Seller != null && x.Listing.Seller.UserId == actor.UserId)
+            .OrderByDescending(x => x.CreatedAtUtc).ToListAsync(cancellationToken);
+
+    public async Task<List<MarketplaceOrder>> AdminOrdersAsync(CancellationToken cancellationToken = default)
+    {
+        if (!actor.IsAdministrator) throw new UnauthorizedAccessException("Administrator access is required.");
+        return await db.Orders.AsNoTracking().Include(x => x.Listing)
+            .OrderByDescending(x => x.CreatedAtUtc).ToListAsync(cancellationToken);
+    }
+}
