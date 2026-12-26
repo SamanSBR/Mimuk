@@ -30,7 +30,7 @@ public sealed partial class PostgresTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        var settings = new NpgsqlConnectionStringBuilder(connection.ConnectionString) { SearchPath = schema, Pooling = false };
+        var settings = new NpgsqlConnectionStringBuilder(connection.ConnectionString) { SearchPath = schema + ",public", Pooling = false };
         testConnectionString = settings.ConnectionString;
         await connection.OpenAsync();
         await using var create = new NpgsqlCommand($"CREATE SCHEMA {schema}", connection);

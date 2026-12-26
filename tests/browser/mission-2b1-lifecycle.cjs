@@ -105,7 +105,7 @@ async function main() {
     await visit(buyer, listingRoute)
     await buyer.getByText('This listing is not available', { exact: true }).waitFor()
     await visit(buyer, '/search?q=' + encodeURIComponent(token))
-    await buyer.getByText('No matches just yet').waitFor()
+    await buyer.getByText('No matching listings').waitFor()
     await visit(buyer, '/')
     assert.equal(await buyer.getByText(reviewedTitle, { exact: true }).count(), 0)
     await mainCard.getByRole('button', { name: 'Make available' }).click()
@@ -147,7 +147,7 @@ async function main() {
     await visit(buyer, archivedRoute)
     await buyer.getByText('This listing is not available', { exact: true }).waitFor()
     await visit(buyer, '/search?q=' + encodeURIComponent(token))
-    await buyer.getByText('No matches just yet').waitFor()
+    await buyer.getByText('No matching listings').waitFor()
     await visit(buyer, '/')
     assert.equal(await buyer.getByText(archiveTitle, { exact: true }).count(), 0)
 

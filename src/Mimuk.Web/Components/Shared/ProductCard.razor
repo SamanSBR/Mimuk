@@ -2,17 +2,18 @@
 @inject DbContextOptions<MimukDbContext> Options
 @using Microsoft.EntityFrameworkCore
 
-<article class="product-card">
-    <a href="/listing/@Listing.Id" aria-label="View @Listing.Title">
-        <div class="product-image" role="img" aria-label="Product image for @Listing.Title">
+<article class="product-card @(Discovery ? "discovery-card" : null)">
+    <a href="/listing/@Listing.Id" data-enhance-nav="@(Discovery ? "false" : null)" aria-label="@((Fa ? "مشاهده " : "View ") + Listing.Title)">
+        <div class="product-image" role="img" aria-label="@((Fa ? "عکس " : "Product image for ") + Listing.Title)">
             @if (coverId is Guid id) { <img src="/media/@id/card" srcset="/media/@id/thumb 160w, /media/@id/card 480w" sizes="(max-width:640px) 50vw, 25vw" loading="lazy" width="480" height="480" alt="@Listing.Title" /> }
+            else if (Discovery) { <small class="discovery-no-photo">@(Fa ? "بدون عکس" : "No photo")</small> }
             else { <span aria-hidden="true">@Glyph</span><small>Photo coming soon</small> }
         </div>
         <div class="product-info">
             <span class="product-title">@Listing.Title</span>
-            <div class="product-meta"><span>@Listing.Condition</span><span>by @(Listing.Seller?.StoreName ?? "Mimuk seller")</span></div>
-            <span class="product-price">@Listing.Price.ToString("N2") @Listing.Currency</span>
-            <span class="product-selling">Fixed price</span>
+            <div class="product-meta"><span>@Listing.Condition</span><span>@(Discovery ? SellerName : $"by {Listing.Seller?.StoreName ?? "Mimuk seller"}")</span></div>
+            <span class="product-price"><bdi>@Listing.Price.ToString("N2") @Listing.Currency</bdi></span>
+            @if (!Discovery) { <span class="product-selling">Fixed price</span> }
         </div>
     </a>
 </article>
@@ -21,6 +22,9 @@
     [Parameter, EditorRequired] public Listing Listing { get; set; } = default!;
     [Parameter] public Guid? CoverId { get; set; }
     [Parameter] public bool CoverLookupComplete { get; set; }
+    [Parameter] public string? SellerName { get; set; }
+    [Parameter] public bool Discovery { get; set; }
+    private bool Fa => Discovery && System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa";
     private Guid? coverId;
     protected override async Task OnParametersSetAsync()
     {

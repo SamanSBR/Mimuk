@@ -1,0 +1,16 @@
+listing_count,index,bytes
+1000,ix_discovery_description,1359872
+1000,ix_discovery_facets,16384
+1000,ix_discovery_newest,57344
+1000,ix_discovery_price,57344
+1000,ix_discovery_title,516096
+10000,ix_discovery_description,4898816
+10000,ix_discovery_facets,114688
+10000,ix_discovery_newest,532480
+10000,ix_discovery_price,319488
+10000,ix_discovery_title,4161536
+100000,ix_discovery_description,13844480
+100000,ix_discovery_facets,630784
+100000,ix_discovery_newest,6275072
+100000,ix_discovery_price,4423680
+100000,ix_discovery_title,9912320

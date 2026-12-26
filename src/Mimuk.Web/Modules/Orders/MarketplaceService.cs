@@ -31,7 +31,7 @@ public sealed partial class MarketplaceService(MimukDbContext context, IActorCon
             .SingleOrDefaultAsync(x => x.Id == listingId, cancellationToken);
 
     // Some historical demo listings remained published after a confirmed purchase.
-    private static IQueryable<Listing> AvailableListings(MimukDbContext db, Guid? ignoreUnresolvedOrderId = null) =>
+    internal static IQueryable<Listing> AvailableListings(MimukDbContext db, Guid? ignoreUnresolvedOrderId = null) =>
         db.Listings.Where(x => x.Status == ListingStatus.Published &&
             x.Seller!.Status == SellerStatus.Approved && x.Category!.IsActive &&
             !db.Orders.Any(o => o.ListingId == x.Id &&

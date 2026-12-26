@@ -21,6 +21,7 @@ public sealed class Listing
     public ListingStatus Status { get; set; } = ListingStatus.Draft;
     public string? ModerationReason { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? PublishedAtUtc { get; set; }
 
     public void SubmitForReview()
     {
@@ -39,6 +40,7 @@ public sealed class Listing
     {
         if (Status != ListingStatus.PendingReview) throw new DomainRuleException("Only pending listings can be approved.");
         Status = ListingStatus.Published;
+        PublishedAtUtc = DateTimeOffset.UtcNow;
         ModerationReason = null;
     }
 

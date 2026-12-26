@@ -59,7 +59,7 @@ async function exercise({ admin, seller, buyer, guest }) {
   await button(seller, 'Submit for approval').click()
   await seller.getByText(/Listing saved\. Add photos/).waitFor()
   await visit(guest, '/search?q=' + token)
-  await visible(guest, 'No matches just yet')
+  await visible(guest, 'No matching listings')
   console.log('Submitted listing, hidden before approval')
 
   await visit(admin, '/admin')

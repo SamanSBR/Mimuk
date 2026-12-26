@@ -13,6 +13,7 @@ using Mimuk.Web.Modules.Orders;
 using Mimuk.Web.Modules.Payments;
 using Mimuk.Web.Modules.Sellers;
 using Mimuk.Web.Modules.Media;
+using Mimuk.Web.Modules.Discovery;
 using Microsoft.AspNetCore.Localization;
 using System.Globalization;
 
@@ -40,6 +41,7 @@ builder.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<ChatCircu
 builder.Services.AddOptions<MessagingOptions>().BindConfiguration("Messaging").Validate(o => o.MessagesPerMinute > 0).ValidateOnStart();
 builder.Services.AddScoped<ListingService>();
 builder.Services.AddScoped<MarketplaceService>();
+builder.Services.AddScoped<DiscoveryService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOptions<OrderOptions>().BindConfiguration("Orders")
     .Validate(o => o.ExpirationMinutes is > 0 and <= 525600, "Order lifetime must be between one minute and one year.")
@@ -72,6 +74,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
+app.MapGet("/search/suggestions", async (string? q, DiscoveryService search, HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(await search.SuggestAsync(q, context.RequestAborted));
+});
 app.MapGet("/media/{id:guid}/{variant}", MediaAccess.PublicAsync);
 app.MapGet("/media/private/{id:guid}/{variant}", MediaAccess.OwnerPreviewAsync).RequireAuthorization();
 app.MapGet("/admin/media/{id:guid}/{variant}", MediaAccess.PreviewAsync)

@@ -1,27 +1,273 @@
 @page "/search"
+@using Mimuk.Web.Modules.Discovery
+@using Microsoft.AspNetCore.WebUtilities
+@using System.Globalization
+@implements IDisposable
 @inject IServiceScopeFactory Scopes
-@using Microsoft.AspNetCore.Components
 
-<PageTitle>Discover | Mimuk</PageTitle>
-<div class="page-wrap search-page">
-    <h1 class="page-title">Find your next favourite</h1>
-    <form method="get" action="/search" class="search-box"><span class="search-icon" aria-hidden="true">⌕</span><input name="q" value="@Query" placeholder="Search listings" aria-label="Search listings" /><button class="button primary" type="submit">Search</button></form>
-    <div class="section-heading"><div><h2>@(string.IsNullOrWhiteSpace(Query) ? "All discoveries" : $"Results for ‘{Query}’")</h2><p>@listings.Count listings to explore</p></div></div>
-    @if (listings.Count == 0) { <div class="empty-state"><h2>No matches just yet</h2><p>Try a broader search, or check back as new sellers join Mimuk.</p></div> }
-    else { <div class="product-grid">@foreach (var listing in listings) { <ProductCard Listing="listing" CoverId="covers.GetValueOrDefault(listing.Id)" CoverLookupComplete="true" /> }</div> }
+<PageTitle>@T("Discover", "جستجو") | Mimuk</PageTitle>
+<div class="page-wrap search-page discovery" data-discovery data-enhance-nav="false">
+    <h1 class="page-title">@T("Discover listings", "جستجوی آگهی‌ها")</h1>
+    <form method="get" action="/search" id="discovery-form" role="search">
+        <div class="discovery-query">
+            <label class="sr-only" for="discovery-q">@T("Search listings", "جستجوی آگهی‌ها")</label>
+            <input id="discovery-q" name="q" value="@Query" dir="auto" maxlength="180" autocomplete="off"
+                placeholder="@T("Search products, models or categories", "جستجوی محصول، مدل یا دسته‌بندی")"
+                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="discovery-options" />
+            <button type="submit" class="button primary">@T("Search", "جستجو")</button>
+            <div class="discovery-suggestions" hidden>
+                <div id="discovery-options" role="listbox" aria-label="@T("Search suggestions", "پیشنهادهای جستجو")"></div>
+                <button type="button" class="discovery-clear-recent" hidden>@T("Clear recent searches", "پاک کردن جستجوهای اخیر")</button>
+            </div>
+        </div>
+    </form>
+    @if (result is null)
+    {
+        <p role="status">@T("Loading listings…", "در حال بارگیری آگهی‌ها…")</p>
+    }
+    else
+    {
+        <div class="discovery-toolbar">
+            <p role="status" id="discovery-count" data-count="@result.Count">@result.Count.ToString("N0") @T(result.Count == 1 ? "listing" : "listings", "آگهی")</p>
+            <button type="button" class="button secondary discovery-open" disabled="@(!RendererInfo.IsInteractive)" aria-haspopup="dialog">@T("Filters", "فیلترها")</button>
+            <label class="discovery-sort">@T("Sort by", "مرتب‌سازی")
+                <select name="sort" form="discovery-form" id="discovery-sort" disabled="@(!RendererInfo.IsInteractive)">
+                    <option value="" selected="@(Sort is not ("newest" or "price-low" or "price-high"))">@T("Most relevant", "مرتبط‌ترین")</option>
+                    <option value="newest" selected="@(Sort == "newest")">@T("Newest", "جدیدترین")</option>
+                    <option value="price-low" selected="@(Sort == "price-low")">@T("Lowest price", "ارزان‌ترین")</option>
+                    <option value="price-high" selected="@(Sort == "price-high")">@T("Highest price", "گران‌ترین")</option>
+                </select>
+            </label>
+        </div>
+        <div class="discovery-layout">
+            <aside class="discovery-filters" aria-labelledby="discovery-filter-title">
+                <div class="discovery-filter-fields">
+                    <h2 id="discovery-filter-title">@T("Filters", "فیلترها")</h2>
+                    <label>@T("Category or subcategory", "دسته یا زیردسته")
+                        <select name="category" form="discovery-form">
+                            <option value="">@T("All categories", "همه دسته‌ها")</option>
+                            @if (!string.IsNullOrEmpty(Category) && !result.Categories.Any(x => x.Slug == Category))
+                            {
+                                <option value="@Category" selected>@Category</option>
+                            }
+                            @foreach (var category in CategoryOptions())
+                            {
+                                <option value="@category.Slug" selected="@(Category == category.Slug)">@category.Label</option>
+                            }
+                        </select>
+                    </label>
+                    <label>@T("Condition", "وضعیت کالا")
+                        <select name="condition" form="discovery-form">
+                            <option value="">@T("Any condition", "همه وضعیت‌ها")</option>
+                            @foreach (var condition in WithSelected(result.Conditions, Condition))
+                            {
+                                <option value="@condition" selected="@(Condition == condition)">@condition</option>
+                            }
+                        </select>
+                    </label>
+                    <fieldset>
+                        <legend>@T("Price", "قیمت")</legend>
+                        <label>@T("Currency", "واحد پول")
+                            <select name="currency" form="discovery-form">
+                                <option value="">@T("Any currency · EUR for price filters and sorting", "همه ارزها · یورو برای فیلتر و مرتب‌سازی قیمت")</option>
+                                @foreach (var currency in WithSelected(result.Currencies, Currency))
+                                {
+                                    <option value="@currency" selected="@(Currency == currency)">@currency</option>
+                                }
+                            </select>
+                        </label>
+                        <div class="discovery-price">
+                            <label>@T("Minimum", "حداقل")<input name="min" form="discovery-form" value="@Minimum" inputmode="decimal" maxlength="20" dir="ltr" /></label>
+                            <label>@T("Maximum", "حداکثر")<input name="max" form="discovery-form" value="@Maximum" inputmode="decimal" maxlength="20" dir="ltr" /></label>
+                        </div>
+                    </fieldset>
+                    <label>@T("Published", "زمان انتشار")
+                        <select name="days" form="discovery-form">
+                            <option value="">@T("Any time", "همه زمان‌ها")</option>
+                            @foreach (var days in new[] { 1, 7, 30, 90 })
+                            {
+                                <option value="@days" selected="@(Days == days.ToString(CultureInfo.InvariantCulture))">@DateLabel(days)</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="discovery-checkbox"><input type="checkbox" name="photos" value="1" form="discovery-form" checked="@(Photos == "1")" />@T("With photos", "عکس‌دار")</label>
+                    <button class="button primary" type="submit" form="discovery-form">@T("Apply filters", "اعمال فیلترها")</button>
+                    <button class="button secondary discovery-close" type="button">@T("Close filters", "بستن فیلترها")</button>
+                </div>
+            </aside>
+            <dialog class="discovery-dialog" aria-labelledby="discovery-filter-title"></dialog>
+            <section class="discovery-results" aria-labelledby="discovery-count">
+                @if (Chips().ToArray() is { Length: > 0 } chips)
+                {
+                    <div class="discovery-chips" aria-label="@T("Active filters", "فیلترهای فعال")">
+                        @foreach (var chip in chips)
+                        {
+                            <a class="discovery-chip" href="@Url(remove: chip.Key)" aria-label="@T($"Remove {chip.Label}", $"حذف {chip.Label}")">@chip.Label <span aria-hidden="true">×</span></a>
+                        }
+                        <a href="@RelaxUrl">@T("Clear all filters", "پاک کردن همه فیلترها")</a>
+                    </div>
+                }
+                @if (priceError)
+                {
+                    <div class="empty-state" role="alert">@T("Enter valid prices with the minimum at or below the maximum.", "قیمت معتبر وارد کنید. حداقل نباید از حداکثر بیشتر باشد.")</div>
+                }
+                else if (result.Count == 0)
+                {
+                    <div class="empty-state">
+                        <h2>@T("No matching listings", "آگهی منطبق پیدا نشد")</h2>
+                        <p>@T("Try fewer words, another spelling, or a wider price range.", "واژه‌های کمتر، املای دیگر یا بازه قیمت گسترده‌تر را امتحان کنید.")</p>
+                        <a class="button secondary" href="@RelaxUrl">@T("Search without filters", "جستجو بدون فیلتر")</a>
+                        <a class="button secondary" href="/search">@T("Browse all listings", "مشاهده همه آگهی‌ها")</a>
+                    </div>
+                }
+                else
+                {
+                    <div class="product-grid">
+                        @foreach (var card in result.Cards)
+                        {
+                            <ProductCard @key="card.Id" Listing="@(new Listing { Id = card.Id, Title = card.Title, Condition = card.Condition, Price = card.Price, Currency = card.Currency })"
+                                SellerName="@card.SellerName" CoverId="card.Cover" CoverLookupComplete="true" Discovery="true" />
+                        }
+                    </div>
+                    @if (result.Count > DiscoveryService.PageSize)
+                    {
+                        var lastPage = (result.Count - 1) / DiscoveryService.PageSize + 1;
+                        <nav class="discovery-pagination" aria-label="@T("Result pages", "صفحه‌های نتایج")">
+                            @if (result.Page > 1)
+                            {
+                                <a class="button secondary" rel="prev" href="@Url(result.Page - 1)">@T("Previous", "قبلی")</a>
+                            }
+                            <span>@T($"Page {result.Page} of {lastPage}", $"صفحه {result.Page} از {lastPage}")</span>
+                            @if (result.Page < lastPage)
+                            {
+                                <a class="button secondary" rel="next" href="@Url(result.Page + 1)">@T("Next", "بعدی")</a>
+                            }
+                        </nav>
+                    }
+                }
+            </section>
+        </div>
+    }
 </div>
 
 @code {
     [SupplyParameterFromQuery(Name = "q")] public string? Query { get; set; }
     [SupplyParameterFromQuery(Name = "category")] public string? Category { get; set; }
-    private List<Listing> listings = [];
-    private Dictionary<Guid,Guid?> covers=[];
+    [SupplyParameterFromQuery(Name = "condition")] public string? Condition { get; set; }
+    [SupplyParameterFromQuery(Name = "currency")] public string? Currency { get; set; }
+    [SupplyParameterFromQuery(Name = "min")] public string? Minimum { get; set; }
+    [SupplyParameterFromQuery(Name = "max")] public string? Maximum { get; set; }
+    [SupplyParameterFromQuery(Name = "photos")] public string? Photos { get; set; }
+    [SupplyParameterFromQuery(Name = "days")] public string? Days { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public string? PageNumber { get; set; }
+    [PersistentState] public DiscoveryPage? InitialResult { get; set; }
+    [PersistentState] public DiscoveryRequest? InitialRequest { get; set; }
+
+    private DiscoveryPage? result;
+    private CancellationTokenSource? active;
+    private bool priceError;
+    private static string T(string en, string fa) => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? fa : en;
+    private static string DateLabel(int days) => T($"Last {days} {(days == 1 ? "day" : "days")}", $"{days} روز گذشته");
+
     protected override async Task OnParametersSetAsync()
     {
-        var request = (Query, Category);
-        await using var scope = Scopes.CreateAsyncScope();
-        var results = await scope.ServiceProvider.GetRequiredService<MarketplaceService>()
-            .BrowseListingsAsync(request.Query, request.Category);
-        if (request == (Query, Category)){listings = results;if(results.Count>0){var ids=results.Select(x=>x.Id).ToArray();covers=await scope.ServiceProvider.GetRequiredService<MimukDbContext>().ListingMedia.AsNoTracking().Where(x=>ids.Contains(x.ListingId)&&x.IsCover&&x.Asset.Status==MediaStatus.Approved).ToDictionaryAsync(x=>x.ListingId,x=>(Guid?)x.AssetId);}}
+        active?.Cancel();
+        using var requestLifetime = new CancellationTokenSource();
+        active = requestLifetime;
+        var min = ParsePrice(Minimum);
+        var max = ParsePrice(Maximum);
+        priceError = (!string.IsNullOrWhiteSpace(Minimum) && min is null) ||
+            (!string.IsNullOrWhiteSpace(Maximum) && max is null) || min > max;
+        var request = new DiscoveryRequest(Query, Category, Condition, min, max, Currency, Photos == "1",
+            int.TryParse(Days, out var days) ? days : 0, Sort, int.TryParse(PageNumber, out var page) ? page : 1, priceError);
+        try
+        {
+            if (InitialResult is not null && InitialRequest == request)
+            {
+                result = InitialResult;
+                return;
+            }
+
+            result = null;
+            await using var scope = Scopes.CreateAsyncScope();
+            var response = await scope.ServiceProvider.GetRequiredService<DiscoveryService>().SearchAsync(request, requestLifetime.Token);
+            if (requestLifetime.IsCancellationRequested) return;
+            result = response;
+            InitialResult = response;
+            InitialRequest = request;
+        }
+        catch (OperationCanceledException) when (requestLifetime.IsCancellationRequested) { }
+        finally
+        {
+            if (active == requestLifetime) active = null;
+        }
     }
+
+    private static decimal? ParsePrice(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var digits = new string(value.Trim().Select(c => c switch
+        {
+            >= '۰' and <= '۹' => (char)('0' + c - '۰'),
+            >= '٠' and <= '٩' => (char)('0' + c - '٠'),
+            '٫' => '.',
+            _ => c
+        }).ToArray());
+        var separator = digits.IndexOf('.');
+        return (separator < 0 || digits.Length - separator <= 3) &&
+            decimal.TryParse(digits, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount) &&
+            amount <= 9999999999999999.99m ? amount : null;
+    }
+
+    private static IEnumerable<string> WithSelected(List<string> values, string? selected) =>
+        !string.IsNullOrEmpty(selected) && !values.Contains(selected) ? values.Append(selected) : values;
+
+    private IEnumerable<(string Slug, string Label)> CategoryOptions()
+    {
+        var categories = result!.Categories;
+        var byId = categories.ToDictionary(x => x.Id);
+        var children = categories.ToLookup(x => x.ParentId.GetValueOrDefault());
+        var visited = new HashSet<Guid>();
+
+        IEnumerable<(string, string)> Walk(DiscoveryCategory category, int depth)
+        {
+            if (!visited.Add(category.Id)) yield break;
+            yield return (category.Slug, new string(' ', Math.Min(depth, 10) * 3) + category.Name);
+            foreach (var child in children[category.Id])
+                foreach (var item in Walk(child, depth + 1))
+                    yield return item;
+        }
+
+        foreach (var category in categories.Where(x => x.ParentId is null || !byId.ContainsKey(x.ParentId.Value)).Concat(categories))
+            foreach (var item in Walk(category, 0))
+                yield return item;
+    }
+
+    private IEnumerable<(string Key, string Label)> Chips()
+    {
+        if (!string.IsNullOrEmpty(Category)) yield return ("category", result!.Categories.FirstOrDefault(x => x.Slug == Category)?.Name ?? Category);
+        if (!string.IsNullOrEmpty(Condition)) yield return ("condition", Condition);
+        if (!string.IsNullOrEmpty(Currency)) yield return ("currency", Currency);
+        if (!string.IsNullOrEmpty(Minimum)) yield return ("min", T($"Minimum {Minimum}", $"حداقل {Minimum}"));
+        if (!string.IsNullOrEmpty(Maximum)) yield return ("max", T($"Maximum {Maximum}", $"حداکثر {Maximum}"));
+        if (Photos == "1") yield return ("photos", T("With photos", "عکس‌دار"));
+        if (int.TryParse(Days, out var days) && days is 1 or 7 or 30 or 90) yield return ("days", DateLabel(days));
+    }
+
+    private string RelaxUrl => QueryHelpers.AddQueryString("/search", "q", Query ?? "");
+
+    private string Url(int page = 1, string? remove = null)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["q"] = Query, ["category"] = Category, ["condition"] = Condition, ["currency"] = Currency,
+            ["min"] = Minimum, ["max"] = Maximum, ["photos"] = Photos, ["days"] = Days, ["sort"] = Sort,
+            ["page"] = page > 1 ? page.ToString(CultureInfo.InvariantCulture) : null
+        };
+        if (remove is not null) values.Remove(remove);
+        return QueryHelpers.AddQueryString("/search", values.Where(pair => !string.IsNullOrEmpty(pair.Value)));
+    }
+
+    public void Dispose() => active?.Cancel();
 }

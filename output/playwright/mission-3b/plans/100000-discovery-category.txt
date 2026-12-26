@@ -1,0 +1,328 @@
+SELECT c."Id", c."ParentId", c."Slug", c."Name", (
+    SELECT l."Id"
+    FROM listings AS l
+    INNER JOIN seller_profiles AS s ON l."SellerId" = s."Id"
+    INNER JOIN catalog_categories AS c0 ON l."CategoryId" = c0."Id"
+    WHERE l."Status" = 2 AND s."Status" = 1 AND c0."IsActive" AND NOT EXISTS (
+        SELECT 1
+        FROM marketplace_orders AS m
+        WHERE m."ListingId" = l."Id" AND (m."PaymentStatus" = 1 OR EXISTS (
+            SELECT 1
+            FROM payment_records AS p
+            WHERE p."OrderId" = m."Id" AND (p."Status" = 0 OR p."Status" = 4 OR p."Status" = 5)))) AND l."CategoryId" = c."Id"
+    LIMIT 1) IS NOT NULL
+FROM catalog_categories AS c
+WHERE c."IsActive"
+ORDER BY c."SortOrder", c."Name", c."Id"
+Sort  (cost=6823.65..6823.81 rows=65 width=593) (actual time=0.140..0.141 rows=8 loops=1)
+  Sort Key: c."SortOrder", c."Name", c."Id"
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=50
+  ->  Seq Scan on catalog_categories c  (cost=0.00..6821.69 rows=65 width=593) (actual time=0.079..0.123 rows=8 loops=1)
+        Filter: "IsActive"
+        Buffers: shared hit=50
+        SubPlan 3
+          ->  Limit  (cost=0.29..104.78 rows=1 width=16) (actual time=0.014..0.014 rows=1 loops=8)
+                Buffers: shared hit=49
+                ->  Nested Loop Anti Join  (cost=0.29..5328.91 rows=51 width=16) (actual time=0.013..0.014 rows=1 loops=8)
+                      Buffers: shared hit=49
+                      ->  Nested Loop  (cost=0.14..4469.43 rows=51 width=16) (actual time=0.012..0.012 rows=1 loops=8)
+                            Buffers: shared hit=33
+                            ->  Nested Loop  (cost=0.00..4460.62 rows=51 width=32) (actual time=0.007..0.007 rows=1 loops=8)
+                                  Join Filter: (s."Id" = l."SellerId")
+                                  Rows Removed by Join Filter: 13
+                                  Buffers: shared hit=17
+                                  ->  Seq Scan on listings l  (cost=0.00..4279.00 rows=11258 width=48) (actual time=0.002..0.002 rows=1 loops=8)
+                                        Filter: (("CategoryId" = c."Id") AND ("Status" = 2))
+                                        Rows Removed by Filter: 4
+                                        Buffers: shared hit=16
+                                  ->  Materialize  (cost=0.00..12.76 rows=1 width=16) (actual time=0.002..0.003 rows=14 loops=8)
+                                        Buffers: shared hit=1
+                                        ->  Seq Scan on seller_profiles s  (cost=0.00..12.75 rows=1 width=16) (actual time=0.004..0.006 rows=26 loops=1)
+                                              Filter: ("Status" = 1)
+                                              Rows Removed by Filter: 2
+                                              Buffers: shared hit=1
+                            ->  Materialize  (cost=0.14..8.17 rows=1 width=16) (actual time=0.005..0.005 rows=1 loops=8)
+                                  Buffers: shared hit=16
+                                  ->  Index Scan using "PK_catalog_categories" on catalog_categories c0  (cost=0.14..8.16 rows=1 width=16) (actual time=0.004..0.004 rows=1 loops=8)
+                                        Index Cond: ("Id" = c."Id")
+                                        Filter: "IsActive"
+                                        Buffers: shared hit=16
+                      ->  Index Scan using "IX_marketplace_orders_ListingId" on marketplace_orders m  (cost=0.15..16.53 rows=1 width=16) (actual time=0.001..0.001 rows=0 loops=8)
+                            Index Cond: ("ListingId" = l."Id")
+                            Filter: (("PaymentStatus" = 1) OR (ANY ("Id" = (hashed SubPlan 2).col1)))
+                            Buffers: shared hit=16
+                            SubPlan 2
+                              ->  Seq Scan on payment_records p  (cost=0.00..12.62 rows=3 width=16) (never executed)
+                                    Filter: (("Status" = 0) OR ("Status" = 4) OR ("Status" = 5))
+Planning:
+  Buffers: shared hit=11
+Planning Time: 0.501 ms
+Execution Time: 0.245 ms
+
+SELECT m."Condition", m."Currency"
+FROM (
+    WITH RECURSIVE keys AS (
+        (SELECT "Condition", "Currency" FROM listings WHERE "Status" = 2
+         ORDER BY "Condition", "Currency" LIMIT 1)
+        UNION ALL
+        SELECT next."Condition", next."Currency" FROM keys AS previous
+        CROSS JOIN LATERAL (
+            SELECT "Condition", "Currency" FROM listings
+            WHERE "Status" = 2 AND ("Condition", "Currency") > (previous."Condition", previous."Currency")
+            ORDER BY "Condition", "Currency" LIMIT 1
+        ) AS next
+    )
+    SELECT "Condition", "Currency" FROM keys ORDER BY "Condition", "Currency"
+) AS m
+WHERE (
+    SELECT l."Id"
+    FROM listings AS l
+    INNER JOIN seller_profiles AS s ON l."SellerId" = s."Id"
+    INNER JOIN catalog_categories AS c ON l."CategoryId" = c."Id"
+    WHERE l."Status" = 2 AND s."Status" = 1 AND c."IsActive" AND NOT EXISTS (
+        SELECT 1
+        FROM marketplace_orders AS m0
+        WHERE m0."ListingId" = l."Id" AND (m0."PaymentStatus" = 1 OR EXISTS (
+            SELECT 1
+            FROM payment_records AS p
+            WHERE p."OrderId" = m0."Id" AND (p."Status" = 0 OR p."Status" = 4 OR p."Status" = 5)))) AND l."Condition" = m."Condition" AND l."Currency" = m."Currency"
+    LIMIT 1) IS NOT NULL
+LIMIT @p4
+Limit  (cost=41.05..15983.19 rows=100 width=48) (actual time=0.173..0.243 rows=6 loops=1)
+  Buffers: shared hit=64
+  ->  Subquery Scan on m  (cost=41.05..15983.19 rows=100 width=48) (actual time=0.173..0.242 rows=6 loops=1)
+        Filter: ((SubPlan 3) IS NOT NULL)
+        Buffers: shared hit=64
+        ->  Sort  (cost=41.05..41.30 rows=101 width=48) (actual time=0.110..0.112 rows=6 loops=1)
+              Sort Key: keys."Condition", keys."Currency"
+              Sort Method: quicksort  Memory: 25kB
+              Buffers: shared hit=21
+              CTE keys
+                ->  Recursive Union  (cost=0.29..35.67 rows=101 width=9) (actual time=0.028..0.099 rows=6 loops=1)
+                      Buffers: shared hit=21
+                      ->  Limit  (cost=0.29..0.31 rows=1 width=9) (actual time=0.027..0.027 rows=1 loops=1)
+                            Buffers: shared hit=3
+                            ->  Index Only Scan using ix_discovery_facets on listings  (cost=0.29..1659.24 rows=90063 width=9) (actual time=0.027..0.027 rows=1 loops=1)
+                                  Heap Fetches: 0
+                                  Buffers: shared hit=3
+                      ->  Nested Loop  (cost=0.29..3.43 rows=10 width=9) (actual time=0.011..0.011 rows=1 loops=6)
+                            Buffers: shared hit=18
+                            ->  WorkTable Scan on keys previous  (cost=0.00..0.20 rows=10 width=48) (actual time=0.000..0.000 rows=1 loops=6)
+                            ->  Limit  (cost=0.29..0.31 rows=1 width=9) (actual time=0.010..0.011 rows=1 loops=6)
+                                  Buffers: shared hit=18
+                                  ->  Index Only Scan using ix_discovery_facets on listings listings_1  (cost=0.29..629.66 rows=30021 width=9) (actual time=0.010..0.010 rows=1 loops=6)
+                                        Index Cond: (ROW("Condition", "Currency") > ROW(previous."Condition", (previous."Currency")::text))
+                                        Heap Fetches: 0
+                                        Buffers: shared hit=18
+              ->  CTE Scan on keys  (cost=0.00..2.02 rows=101 width=48) (actual time=0.029..0.100 rows=6 loops=1)
+                    Buffers: shared hit=21
+        SubPlan 3
+          ->  Limit  (cost=0.29..157.83 rows=1 width=16) (actual time=0.021..0.021 rows=1 loops=6)
+                Buffers: shared hit=43
+                ->  Nested Loop Anti Join  (cost=0.29..5356.58 rows=34 width=16) (actual time=0.021..0.021 rows=1 loops=6)
+                      Buffers: shared hit=43
+                      ->  Nested Loop  (cost=0.14..4778.17 rows=34 width=16) (actual time=0.019..0.019 rows=1 loops=6)
+                            Buffers: shared hit=31
+                            ->  Nested Loop  (cost=0.00..4766.92 rows=68 width=32) (actual time=0.016..0.016 rows=1 loops=6)
+                                  Join Filter: (s."Id" = l."SellerId")
+                                  Rows Removed by Join Filter: 17
+                                  Buffers: shared hit=19
+                                  ->  Seq Scan on listings l  (cost=0.00..4529.00 rows=15011 width=48) (actual time=0.009..0.009 rows=1 loops=6)
+                                        Filter: (("Status" = 2) AND ("Condition" = m."Condition") AND (("Currency")::text = (m."Currency")::text))
+                                        Rows Removed by Filter: 49
+                                        Buffers: shared hit=18
+                                  ->  Materialize  (cost=0.00..12.76 rows=1 width=16) (actual time=0.002..0.005 rows=18 loops=6)
+                                        Buffers: shared hit=1
+                                        ->  Seq Scan on seller_profiles s  (cost=0.00..12.75 rows=1 width=16) (actual time=0.004..0.006 rows=26 loops=1)
+                                              Filter: ("Status" = 1)
+                                              Rows Removed by Filter: 2
+                                              Buffers: shared hit=1
+                            ->  Index Scan using "PK_catalog_categories" on catalog_categories c  (cost=0.14..0.17 rows=1 width=16) (actual time=0.003..0.003 rows=1 loops=6)
+                                  Index Cond: ("Id" = l."CategoryId")
+                                  Filter: "IsActive"
+                                  Buffers: shared hit=12
+                      ->  Index Scan using "IX_marketplace_orders_ListingId" on marketplace_orders m0  (cost=0.15..16.53 rows=1 width=16) (actual time=0.002..0.002 rows=0 loops=6)
+                            Index Cond: ("ListingId" = l."Id")
+                            Filter: (("PaymentStatus" = 1) OR (ANY ("Id" = (hashed SubPlan 2).col1)))
+                            Buffers: shared hit=12
+                            SubPlan 2
+                              ->  Seq Scan on payment_records p  (cost=0.00..12.62 rows=3 width=16) (never executed)
+                                    Filter: (("Status" = 0) OR ("Status" = 4) OR ("Status" = 5))
+Planning:
+  Buffers: shared hit=15
+Planning Time: 0.785 ms
+Execution Time: 0.425 ms
+
+SELECT count(*)::int
+FROM listings AS l
+INNER JOIN seller_profiles AS s ON l."SellerId" = s."Id"
+INNER JOIN catalog_categories AS c ON l."CategoryId" = c."Id"
+WHERE l."Status" = 2 AND s."Status" = 1 AND c."IsActive" AND NOT EXISTS (
+    SELECT 1
+    FROM marketplace_orders AS m
+    WHERE m."ListingId" = l."Id" AND (m."PaymentStatus" = 1 OR EXISTS (
+        SELECT 1
+        FROM payment_records AS p
+        WHERE p."OrderId" = m."Id" AND p."Status" IN (0, 4, 5)))) AND l."CategoryId" = ANY (@ids) AND (mimuk_discovery_normalize(l."Title") LIKE @partial ESCAPE '' OR mimuk_discovery_normalize(l."Description") LIKE @partial ESCAPE '' OR (@term <<% mimuk_discovery_normalize(l."Title"))) AND (mimuk_discovery_normalize(l."Title") LIKE @partial23 ESCAPE '' OR mimuk_discovery_normalize(l."Description") LIKE @partial23 ESCAPE '')
+Aggregate  (cost=380.61..380.62 rows=1 width=4) (actual time=33.005..33.007 rows=1 loops=1)
+  Buffers: shared hit=1661
+  ->  Nested Loop Anti Join  (cost=292.52..380.61 rows=1 width=0) (actual time=1.124..32.984 rows=182 loops=1)
+        Buffers: shared hit=1661
+        ->  Nested Loop  (cost=290.36..335.09 rows=1 width=16) (actual time=1.120..32.726 rows=182 loops=1)
+              Buffers: shared hit=1297
+              ->  Nested Loop  (cost=290.21..326.68 rows=1 width=32) (actual time=1.104..32.489 rows=182 loops=1)
+                    Buffers: shared hit=933
+                    ->  Seq Scan on seller_profiles s  (cost=0.00..12.75 rows=1 width=16) (actual time=0.008..0.016 rows=30 loops=1)
+                          Filter: ("Status" = 1)
+                          Rows Removed by Filter: 2
+                          Buffers: shared hit=1
+                    ->  Bitmap Heap Scan on listings l  (cost=290.21..313.92 rows=1 width=48) (actual time=0.970..1.061 rows=6 loops=30)
+                          Recheck Cond: ((s."Id" = "SellerId") AND (((TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%t14s%'::text) AND ("Status" = 2)) OR ((TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Description", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%t14s%'::text) AND ("Status" = 2))) AND ("CategoryId" = ANY ('{b3200000-0000-0000-0000-000000000000}'::uuid[])))
+                          Filter: ((TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%thinkpad%'::text) OR (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Description", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%thinkpad%'::text) OR ('thinkpad'::text <<% TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text))))
+                          Heap Blocks: exact=182
+                          Buffers: shared hit=932
+                          ->  BitmapAnd  (cost=290.21..290.21 rows=6 width=0) (actual time=0.948..0.948 rows=0 loops=30)
+                                Buffers: shared hit=750
+                                ->  Bitmap Index Scan on "IX_listings_SellerId"  (cost=0.00..39.73 rows=3125 width=0) (actual time=0.336..0.336 rows=3113 loops=30)
+                                      Index Cond: ("SellerId" = s."Id")
+                                      Buffers: shared hit=120
+                                ->  BitmapOr  (cost=111.32..111.32 rows=1441 width=0) (actual time=0.025..0.025 rows=0 loops=30)
+                                      Buffers: shared hit=300
+                                      ->  Bitmap Index Scan on ix_discovery_title  (cost=0.00..24.73 rows=721 width=0) (actual time=0.022..0.022 rows=206 loops=30)
+                                            Index Cond: (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%t14s%'::text)
+                                            Buffers: shared hit=150
+                                      ->  Bitmap Index Scan on ix_discovery_description  (cost=0.00..86.58 rows=721 width=0) (actual time=0.002..0.002 rows=0 loops=30)
+                                            Index Cond: (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Description", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%t14s%'::text)
+                                            Buffers: shared hit=150
+                                ->  Bitmap Index Scan on "IX_listings_CategoryId"  (cost=0.00..138.66 rows=12583 width=0) (actual time=0.477..0.477 rows=12500 loops=30)
+                                      Index Cond: ("CategoryId" = ANY ('{b3200000-0000-0000-0000-000000000000}'::uuid[]))
+                                      Buffers: shared hit=330
+              ->  Index Scan using "PK_catalog_categories" on catalog_categories c  (cost=0.14..8.16 rows=1 width=16) (actual time=0.001..0.001 rows=1 loops=182)
+                    Index Cond: ("Id" = l."CategoryId")
+                    Filter: "IsActive"
+                    Buffers: shared hit=364
+        ->  Bitmap Heap Scan on marketplace_orders m  (cost=2.16..23.84 rows=1 width=16) (actual time=0.001..0.001 rows=0 loops=182)
+              Recheck Cond: ("ListingId" = l."Id")
+              Filter: (("PaymentStatus" = 1) OR (ANY ("Id" = (hashed SubPlan 2).col1)))
+              Buffers: shared hit=364
+              ->  Bitmap Index Scan on "IX_marketplace_orders_ListingId"  (cost=0.00..2.16 rows=2 width=0) (actual time=0.000..0.000 rows=0 loops=182)
+                    Index Cond: ("ListingId" = l."Id")
+                    Buffers: shared hit=364
+              SubPlan 2
+                ->  Seq Scan on payment_records p  (cost=0.00..12.06 rows=3 width=16) (never executed)
+                      Filter: ("Status" = ANY ('{0,4,5}'::integer[]))
+Planning:
+  Buffers: shared hit=16
+Planning Time: 0.697 ms
+Execution Time: 33.194 ms
+
+SELECT l."Id", l."Title", l."Condition", l."Price", l."Currency", s."StoreName", (
+    SELECT l0."AssetId"
+    FROM listing_media AS l0
+    INNER JOIN media_assets AS m0 ON l0."AssetId" = m0."Id"
+    WHERE l0."ListingId" = l."Id" AND m0."Status" = 1 AND m0."OwnerId" = s."UserId"
+    ORDER BY l0."IsCover" DESC, l0."Position"
+    LIMIT 1)
+FROM listings AS l
+INNER JOIN seller_profiles AS s ON l."SellerId" = s."Id"
+INNER JOIN catalog_categories AS c ON l."CategoryId" = c."Id"
+WHERE l."Status" = 2 AND s."Status" = 1 AND c."IsActive" AND NOT EXISTS (
+    SELECT 1
+    FROM marketplace_orders AS m
+    WHERE m."ListingId" = l."Id" AND (m."PaymentStatus" = 1 OR EXISTS (
+        SELECT 1
+        FROM payment_records AS p
+        WHERE p."OrderId" = m."Id" AND p."Status" IN (0, 4, 5)))) AND l."CategoryId" = ANY (@ids) AND (mimuk_discovery_normalize(l."Title") LIKE @partial ESCAPE '' OR mimuk_discovery_normalize(l."Description") LIKE @partial ESCAPE '' OR (@term <<% mimuk_discovery_normalize(l."Title"))) AND (mimuk_discovery_normalize(l."Title") LIKE @partial23 ESCAPE '' OR mimuk_discovery_normalize(l."Description") LIKE @partial23 ESCAPE '')
+ORDER BY mimuk_discovery_normalize(l."Title") = @phrase AND mimuk_discovery_normalize(l."Title") IS NOT NULL DESC, ' ' || COALESCE(mimuk_discovery_normalize(l."Title"), '') || ' ' LIKE @titlePhrase ESCAPE '' DESC, 0 + CASE
+    WHEN mimuk_discovery_normalize(l."Title") LIKE @partial ESCAPE '' OR mimuk_discovery_normalize(l."Description") LIKE @partial ESCAPE '' OR l."CategoryId" = ANY (@categoryIds) THEN 1
+    ELSE 0
+END + CASE
+    WHEN mimuk_discovery_normalize(l."Title") LIKE @partial23 ESCAPE '' OR mimuk_discovery_normalize(l."Description") LIKE @partial23 ESCAPE '' OR l."CategoryId" = ANY (@categoryIds30) THEN 1
+    ELSE 0
+END DESC, mimuk_discovery_normalize(l."Title") LIKE @titlePrefix ESCAPE '' AND mimuk_discovery_normalize(l."Title") IS NOT NULL DESC, 0 + CASE
+    WHEN ' ' || COALESCE(mimuk_discovery_normalize(l."Title"), '') || ' ' LIKE @whole ESCAPE '' THEN 8
+    WHEN mimuk_discovery_normalize(l."Title") LIKE @partial ESCAPE '' THEN 4
+    WHEN l."CategoryId" = ANY (@categoryIds) THEN 2
+    WHEN mimuk_discovery_normalize(l."Description") LIKE @partial ESCAPE '' THEN 1
+    ELSE 0
+END + CASE
+    WHEN ' ' || COALESCE(mimuk_discovery_normalize(l."Title"), '') || ' ' LIKE @whole32 ESCAPE '' THEN 8
+    WHEN mimuk_discovery_normalize(l."Title") LIKE @partial23 ESCAPE '' THEN 4
+    WHEN l."CategoryId" = ANY (@categoryIds30) THEN 2
+    WHEN mimuk_discovery_normalize(l."Description") LIKE @partial23 ESCAPE '' THEN 1
+    ELSE 0
+END DESC, COALESCE(l."PublishedAtUtc", l."CreatedAtUtc") DESC, l."Id"
+LIMIT @p44 OFFSET @p
+Limit  (cost=380.86..399.77 rows=1 width=350) (actual time=44.333..44.374 rows=24 loops=1)
+  Buffers: shared hit=1709
+  ->  Result  (cost=380.86..399.77 rows=1 width=350) (actual time=44.332..44.371 rows=24 loops=1)
+        Buffers: shared hit=1709
+        ->  Sort  (cost=380.86..380.87 rows=1 width=350) (actual time=44.305..44.307 rows=24 loops=1)
+              Sort Key: (((TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) = 'thinkpad t14s'::text) AND (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) IS NOT NULL))) DESC, ((((' '::text || COALESCE(TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)), ''::text)) || ' '::text) ~~ '% thinkpad t14s %'::text)) DESC, (((0 + CASE WHEN ((TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%thinkpad%'::text) OR (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Description", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%thinkpad%'::text) OR (l."CategoryId" = ANY ('{}'::uuid[]))) THEN 1 ELSE 0 END) + CASE WHEN ((TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%t14s%'::text) OR (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Description", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%t14s%'::text) OR (l."CategoryId" = ANY ('{}'::uuid[]))) THEN 1 ELSE 0 END)) DESC, (((TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ 'thinkpad t14s%'::text) AND (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) IS NOT NULL))) DESC, (((0 + CASE WHEN (((' '::text || COALESCE(TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)), ''::text)) || ' '::text) ~~ '% thinkpad %'::text) THEN 8 WHEN (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%thinkpad%'::text) THEN 4 WHEN (l."CategoryId" = ANY ('{}'::uuid[])) THEN 2 WHEN (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Description", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%thinkpad%'::text) THEN 1 ELSE 0 END) + CASE WHEN (((' '::text || COALESCE(TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)), ''::text)) || ' '::text) ~~ '% t14s %'::text) THEN 8 WHEN (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%t14s%'::text) THEN 4 WHEN (l."CategoryId" = ANY ('{}'::uuid[])) THEN 2 WHEN (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE(l."Description", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%t14s%'::text) THEN 1 ELSE 0 END)) DESC, (COALESCE(l."PublishedAtUtc", l."CreatedAtUtc")) DESC, l."Id"
+              Sort Method: top-N heapsort  Memory: 32kB
+              Buffers: shared hit=1661
+              ->  Nested Loop Anti Join  (cost=292.52..380.85 rows=1 width=350) (actual time=1.225..43.948 rows=182 loops=1)
+                    Buffers: shared hit=1661
+                    ->  Nested Loop  (cost=290.36..335.09 rows=1 width=433) (actual time=1.166..33.380 rows=182 loops=1)
+                          Buffers: shared hit=1297
+                          ->  Nested Loop  (cost=290.21..326.68 rows=1 width=433) (actual time=1.152..33.125 rows=182 loops=1)
+                                Buffers: shared hit=933
+                                ->  Seq Scan on seller_profiles s  (cost=0.00..12.75 rows=1 width=290) (actual time=0.010..0.019 rows=30 loops=1)
+                                      Filter: ("Status" = 1)
+                                      Rows Removed by Filter: 2
+                                      Buffers: shared hit=1
+                                ->  Bitmap Heap Scan on listings l  (cost=290.21..313.92 rows=1 width=175) (actual time=0.987..1.080 rows=6 loops=30)
+                                      Recheck Cond: ((s."Id" = "SellerId") AND (((TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%t14s%'::text) AND ("Status" = 2)) OR ((TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Description", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%t14s%'::text) AND ("Status" = 2))) AND ("CategoryId" = ANY ('{b3200000-0000-0000-0000-000000000000}'::uuid[])))
+                                      Filter: ((TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%thinkpad%'::text) OR (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Description", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%thinkpad%'::text) OR ('thinkpad'::text <<% TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text))))
+                                      Heap Blocks: exact=182
+                                      Buffers: shared hit=932
+                                      ->  BitmapAnd  (cost=290.21..290.21 rows=6 width=0) (actual time=0.960..0.960 rows=0 loops=30)
+                                            Buffers: shared hit=750
+                                            ->  Bitmap Index Scan on "IX_listings_SellerId"  (cost=0.00..39.73 rows=3125 width=0) (actual time=0.342..0.342 rows=3113 loops=30)
+                                                  Index Cond: ("SellerId" = s."Id")
+                                                  Buffers: shared hit=120
+                                            ->  BitmapOr  (cost=111.32..111.32 rows=1441 width=0) (actual time=0.026..0.026 rows=0 loops=30)
+                                                  Buffers: shared hit=300
+                                                  ->  Bitmap Index Scan on ix_discovery_title  (cost=0.00..24.73 rows=721 width=0) (actual time=0.023..0.023 rows=206 loops=30)
+                                                        Index Cond: (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Title", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%t14s%'::text)
+                                                        Buffers: shared hit=150
+                                                  ->  Bitmap Index Scan on ix_discovery_description  (cost=0.00..86.58 rows=721 width=0) (actual time=0.002..0.002 rows=0 loops=30)
+                                                        Index Cond: (TRIM(BOTH FROM regexp_replace(translate(lower(NORMALIZE("Description", NFKC)), 'يكى۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩ـ'::text, 'یکی01234567890123456789'::text), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) ~~ '%t14s%'::text)
+                                                        Buffers: shared hit=150
+                                            ->  Bitmap Index Scan on "IX_listings_CategoryId"  (cost=0.00..138.66 rows=12583 width=0) (actual time=0.481..0.481 rows=12500 loops=30)
+                                                  Index Cond: ("CategoryId" = ANY ('{b3200000-0000-0000-0000-000000000000}'::uuid[]))
+                                                  Buffers: shared hit=330
+                          ->  Index Scan using "PK_catalog_categories" on catalog_categories c  (cost=0.14..8.16 rows=1 width=16) (actual time=0.001..0.001 rows=1 loops=182)
+                                Index Cond: ("Id" = l."CategoryId")
+                                Filter: "IsActive"
+                                Buffers: shared hit=364
+                    ->  Bitmap Heap Scan on marketplace_orders m  (cost=2.16..23.84 rows=1 width=16) (actual time=0.001..0.001 rows=0 loops=182)
+                          Recheck Cond: ("ListingId" = l."Id")
+                          Filter: (("PaymentStatus" = 1) OR (ANY ("Id" = (hashed SubPlan 3).col1)))
+                          Buffers: shared hit=364
+                          ->  Bitmap Index Scan on "IX_marketplace_orders_ListingId"  (cost=0.00..2.16 rows=2 width=0) (actual time=0.000..0.000 rows=0 loops=182)
+                                Index Cond: ("ListingId" = l."Id")
+                                Buffers: shared hit=364
+                          SubPlan 3
+                            ->  Seq Scan on payment_records p  (cost=0.00..12.06 rows=3 width=16) (never executed)
+                                  Filter: ("Status" = ANY ('{0,4,5}'::integer[]))
+        SubPlan 1
+          ->  Limit  (cost=18.64..18.64 rows=1 width=21) (actual time=0.002..0.002 rows=0 loops=24)
+                Buffers: shared hit=48
+                ->  Sort  (cost=18.64..18.64 rows=1 width=21) (actual time=0.002..0.002 rows=0 loops=24)
+                      Sort Key: l0."IsCover" DESC, l0."Position"
+                      Sort Method: quicksort  Memory: 25kB
+                      Buffers: shared hit=48
+                      ->  Nested Loop  (cost=0.30..18.63 rows=1 width=21) (actual time=0.001..0.001 rows=0 loops=24)
+                            Buffers: shared hit=48
+                            ->  Index Scan using "IX_media_assets_OwnerId_ClientUploadId" on media_assets m0  (cost=0.14..8.16 rows=1 width=16) (actual time=0.001..0.001 rows=0 loops=24)
+                                  Index Cond: ("OwnerId" = s."UserId")
+                                  Filter: ("Status" = 1)
+                                  Buffers: shared hit=48
+                            ->  Index Scan using "PK_listing_media" on listing_media l0  (cost=0.15..8.17 rows=1 width=21) (never executed)
+                                  Index Cond: (("ListingId" = l."Id") AND ("AssetId" = m0."Id"))
+Planning:
+  Buffers: shared hit=24
+Planning Time: 1.435 ms
+Execution Time: 44.703 ms
