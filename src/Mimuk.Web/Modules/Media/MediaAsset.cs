@@ -5,6 +5,7 @@ public sealed class MediaAsset
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid OwnerId { get; set; }
+    public Guid? ReplacesAssetId { get; set; }
     public string StorageKey { get; set; } = "";
     public string ContentType { get; set; } = "image/webp";
     public int Width { get; set; }

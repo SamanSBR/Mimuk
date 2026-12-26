@@ -1,5 +1,5 @@
 @using Mimuk.Web.Modules.Listings
-@inject MimukDbContext Db
+@inject DbContextOptions<MimukDbContext> Options
 @using Microsoft.EntityFrameworkCore
 
 <article class="product-card">
@@ -20,8 +20,13 @@
 @code {
     [Parameter, EditorRequired] public Listing Listing { get; set; } = default!;
     private Guid? coverId;
-    protected override async Task OnParametersSetAsync() => coverId = await Db.ListingMedia.AsNoTracking()
-        .Where(x => x.ListingId == Listing.Id && x.IsCover && x.Asset.Status == Mimuk.Web.Modules.Media.MediaStatus.Approved)
-        .Select(x => (Guid?)x.AssetId).SingleOrDefaultAsync();
+    protected override async Task OnParametersSetAsync()
+    {
+        await using var db = new MimukDbContext(Options);
+        coverId = await db.ListingMedia.AsNoTracking()
+            .Where(x => x.ListingId == Listing.Id && x.Asset.Status == Mimuk.Web.Modules.Media.MediaStatus.Approved)
+            .OrderByDescending(x => x.IsCover).ThenBy(x => x.Position)
+            .Select(x => (Guid?)x.AssetId).FirstOrDefaultAsync();
+    }
     private string Glyph => Listing.Title.Contains("vase", StringComparison.OrdinalIgnoreCase) ? "◒" : Listing.Title.Contains("bag", StringComparison.OrdinalIgnoreCase) ? "▱" : "◉";
 }

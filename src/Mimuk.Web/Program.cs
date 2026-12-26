@@ -61,17 +61,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
-app.MapGet("/media/{id:guid}/{variant}", async (Guid id, string variant, MimukDbContext db, IMediaStorage storage, HttpContext context) =>
-{
-    if (variant is not ("thumb" or "card" or "detail" or "large")) return Results.NotFound();
-    var asset = await db.MediaAssets.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
-    if (asset is null || asset.Status != MediaStatus.Approved ||
-        !await db.ListingMedia.AnyAsync(x => x.AssetId == id && x.Asset.Status == MediaStatus.Approved && x.ListingId != Guid.Empty && x.Asset.Listings.Any(y => y.ListingId == x.ListingId)))
-        return Results.NotFound();
-    if (!await db.Listings.AnyAsync(x => db.ListingMedia.Any(y => y.AssetId == id && y.ListingId == x.Id) && x.Status == Mimuk.Web.Modules.Marketplace.ListingStatus.Published && x.Seller!.Status == Mimuk.Web.Modules.Marketplace.SellerStatus.Approved)) return Results.NotFound();
-    try { return Results.File(await storage.OpenReadAsync(asset.StorageKey, variant, context.RequestAborted), "image/webp", lastModified: asset.CreatedAtUtc, entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue("\"" + asset.Id.ToString("N") + "\"")); }
-    catch (FileNotFoundException) { return Results.NotFound(); }
-});
+app.MapGet("/media/{id:guid}/{variant}", MediaAccess.PublicAsync);
+app.MapGet("/admin/media/{id:guid}/{variant}", MediaAccess.PreviewAsync)
+    .RequireAuthorization(policy => policy.RequireRole("Administrator"));
 app.MapStaticAssets();
 app.MapRazorPages();
 app.MapGet("/culture/{culture}", (string culture, string? returnUrl, HttpContext httpContext) =>
@@ -85,6 +77,18 @@ app.MapGet("/culture/{culture}", (string culture, string? returnUrl, HttpContext
 app.MapGet("/favicon.ico", () => Results.Redirect("/mimuk.svg"));
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+
+if (args.Contains("--media-cleanup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<MimukDbContext>();
+    var storage = (LocalMediaStorage)scope.ServiceProvider.GetRequiredService<IMediaStorage>();
+    var apply = args.Contains("--apply");
+    foreach (var warning in await storage.InspectAsync(db)) Console.WriteLine(warning);
+    foreach (var key in await storage.CleanupAsync(db, apply))
+        Console.WriteLine($"{(apply ? "Deleted" : "Would delete")} {key}");
+    return;
+}
 
 var seed = args.Contains("--seed-demo-data", StringComparer.Ordinal);
 var adopt = args.Contains("--adopt-baseline", StringComparer.Ordinal);

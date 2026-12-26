@@ -35,6 +35,23 @@
             @if (sellerOrders.Count == 0) { <p class="product-meta">Orders will appear here after a buyer checks out.</p> }
             else { <div class="table-wrap"><table class="admin-table"><thead><tr><th>Listing</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th></tr></thead><tbody>@foreach (var order in sellerOrders) { <tr><td data-label="Listing">@order.Listing?.Title</td><td data-label="Order">@Label(order.Status)</td><td data-label="Payment">@order.PaymentStatus</td><td data-label="Delivery">@Label(order.DeliveryStatus)</td><td data-label="Total">@order.Total.ToString("N2") @order.Currency</td></tr> }</tbody></table></div> }
         </section>
+        @if (photos.Count > 0)
+        {
+            <section class="form-card">
+                <h2>Replace an approved photo</h2>
+                <p>The existing photo stays visible until the replacement is approved.</p>
+                @foreach (var photo in photos)
+                {
+                    <label @key="photo.AssetId">
+                        <img src="/media/@photo.AssetId/thumb" width="80" alt="" />
+                        @photo.Title
+                        <InputFile disabled="@uploading" accept="image/jpeg,image/png,image/webp"
+                                   OnChange="e => ReplaceAsync(photo, e.File)" />
+                    </label>
+                }
+                <p role="status">@replacementMessage</p>
+            </section>
+        }
         <EditForm Model="draft" OnValidSubmit="SubmitListingAsync" class="form-card">
             <DataAnnotationsValidator />
             <span class="eyebrow">@seller.StoreName</span><h2>Submit a fixed-price listing</h2>
@@ -49,7 +66,7 @@
             @foreach (var image in selectedImages) { <span class="status-pill">@image.Name</span> }
             @if (uploading) { <p role="status">Uploading @uploadProgress of @selectedImages.Count photos…</p> }
             <div class="callout">Auctions and negotiated offers are planned for a later phase. Mimuk currently supports fixed-price listings.</div>
-            <div class="form-actions"><button class="button primary" type="submit">Submit for approval</button></div>
+            <div class="form-actions"><button class="button primary" type="submit" disabled="@uploading">Submit for approval</button></div>
             @if (message is not null) { <p class="success-text" role="status">@message</p> }
             @if (error is not null) { <p class="error-text" role="alert">@error</p> }
         </EditForm>
@@ -61,7 +78,29 @@
     private List<IBrowserFile> selectedImages = [];
     private bool uploading;
     private int uploadProgress;
-    private void SelectImages(InputFileChangeEventArgs e) => selectedImages = e.GetMultipleFiles(10).ToList();
+    private sealed record Photo(Guid ListingId, Guid AssetId, string Title);
+    private List<Photo> photos = [];
+    private string? replacementMessage;
+    private async Task ReplaceAsync(Photo photo, IBrowserFile file)
+    {
+        if (uploading) return;
+        uploading = true;
+        try
+        {
+            await using var stream = file.OpenReadStream(MediaProcessor.MaxBytes);
+            await Media.ReplaceAsync(photo.ListingId, photo.AssetId, stream, file.Size);
+            replacementMessage = "Replacement submitted for review.";
+        }
+        catch (Exception ex) when (ex is DomainRuleException or InvalidDataException) { replacementMessage = ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { replacementMessage = "Could not upload photo. Check the file and listing."; }
+        finally { uploading = false; }
+    }
+
+    private void SelectImages(InputFileChangeEventArgs e)
+    {
+        error = e.FileCount > 10 ? "Select at most 10 photos." : null;
+        selectedImages = e.FileCount > 10 ? [] : e.GetMultipleFiles(10).ToList();
+    }
     private List<CatalogCategory> categories = [];
     private List<MarketplaceOrder> sellerOrders = [];
     private SellerApplication application = new();
@@ -73,7 +112,15 @@
         var userId = await Actor.GetUserIdAsync();
         seller = await Db.Sellers.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId);
         categories = await Db.Categories.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync();
-        if (seller?.Status == SellerStatus.Approved) sellerOrders = await Marketplace.SellerOrdersAsync();
+        if (seller?.Status == SellerStatus.Approved)
+        {
+            sellerOrders = await Marketplace.SellerOrdersAsync();
+            photos = await (from link in Db.ListingMedia
+                            join listing in Db.Listings on link.ListingId equals listing.Id
+                            where listing.SellerId == seller.Id && listing.Status == ListingStatus.Published &&
+                                  link.Asset.OwnerId == userId && link.Asset.Status == MediaStatus.Approved
+                            select new Photo(listing.Id, link.AssetId, listing.Title)).ToListAsync();
+        }
     }
 
     private async Task ApplyAsync()
