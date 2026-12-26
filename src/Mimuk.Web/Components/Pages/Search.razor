@@ -1,11 +1,11 @@
 @page "/search"
-@inject MarketplaceService Marketplace
+@inject IServiceScopeFactory Scopes
 @using Microsoft.AspNetCore.Components
 
 <PageTitle>Discover | Mimuk</PageTitle>
 <div class="page-wrap search-page">
     <h1 class="page-title">Find your next favourite</h1>
-    <form method="get" action="/search" class="search-box"><span class="search-icon" aria-hidden="true">⌕</span><input name="q" value="@Query" placeholder="Search handmade, vintage, and thoughtful finds" aria-label="Search listings" /><button class="button primary" type="submit">Search</button></form>
+    <form method="get" action="/search" class="search-box"><span class="search-icon" aria-hidden="true">⌕</span><input name="q" value="@Query" placeholder="Search listings" aria-label="Search listings" /><button class="button primary" type="submit">Search</button></form>
     <div class="section-heading"><div><h2>@(string.IsNullOrWhiteSpace(Query) ? "All discoveries" : $"Results for ‘{Query}’")</h2><p>@listings.Count listings to explore</p></div></div>
     @if (listings.Count == 0) { <div class="empty-state"><h2>No matches just yet</h2><p>Try a broader search, or check back as new sellers join Mimuk.</p></div> }
     else { <div class="product-grid">@foreach (var listing in listings) { <ProductCard Listing="listing" /> }</div> }
@@ -15,5 +15,12 @@
     [SupplyParameterFromQuery(Name = "q")] public string? Query { get; set; }
     [SupplyParameterFromQuery(Name = "category")] public string? Category { get; set; }
     private List<Listing> listings = [];
-    protected override async Task OnParametersSetAsync() => listings = await Marketplace.BrowseListingsAsync(Query, Category);
+    protected override async Task OnParametersSetAsync()
+    {
+        var request = (Query, Category);
+        await using var scope = Scopes.CreateAsyncScope();
+        var results = await scope.ServiceProvider.GetRequiredService<MarketplaceService>()
+            .BrowseListingsAsync(request.Query, request.Category);
+        if (request == (Query, Category)) listings = results;
+    }
 }

@@ -24,6 +24,17 @@
     if (!form) return;
     form.classList.add('is-open');
     form.querySelector('input')?.focus();
+  }, close() {
+    const form = document.querySelector('.header-search');
+    form?.classList.remove('is-open');
+    form?.querySelector('.header-search-open')?.focus();
   }};
+  document.addEventListener('click', event => {
+    const link = event.target.closest('.culture-link');
+    if (link) link.href = link.pathname + '?returnUrl=' + encodeURIComponent(location.pathname + location.search);
+  }, true);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && document.querySelector('.header-search.is-open')) MimukSearch.close();
+  });
   new MutationObserver(refresh).observe(document.body, { childList: true, subtree: true });
 })();

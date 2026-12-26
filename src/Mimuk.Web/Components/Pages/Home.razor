@@ -1,7 +1,5 @@
 @page "/"
-@inject MarketplaceService Marketplace
-@inject CmsService Cms
-@inject MimukDbContext Db
+@inject IServiceScopeFactory Scopes
 
 <PageTitle>Mimuk — thoughtful finds, from people who care</PageTitle>
 <div class="page-wrap">
@@ -26,7 +24,7 @@
     </section>
 
     <form class="search-wrap" method="get" action="/search">
-        <label class="search-box"><span class="search-icon" aria-hidden="true">⌕</span><input name="q" placeholder="What are you looking for today?" aria-label="Search Mimuk" /><button class="button primary" type="submit">Search</button></label>
+        <label class="search-box"><span class="search-icon" aria-hidden="true">⌕</span><input name="q" placeholder="Search listings" aria-label="Search Mimuk" /><button class="button primary" type="submit">Search</button></label>
     </form>
 
     @if (categories.Count > 0)
@@ -37,7 +35,7 @@
     }
 
     <section>
-        <div class="section-heading"><div><h2>Freshly found</h2><p>New pieces from sellers worth knowing.</p></div><a href="/search">See everything ↗</a></div>
+        <div class="section-heading"><div><h2>Freshly found</h2><p>New pieces from sellers worth knowing.</p></div><a href="/search">View all ↗</a></div>
         @if (listings.Count > 0)
         {
             <div class="product-grid">@foreach (var listing in listings) { <ProductCard Listing="listing" /> }</div>
@@ -62,8 +60,11 @@
 
     protected override async Task OnInitializedAsync()
     {
-        listings = await Marketplace.BrowseListingsAsync();
-        categories = await Db.Categories.AsNoTracking().Where(x => x.IsActive && x.ParentId == null).OrderBy(x => x.SortOrder).Take(8).ToListAsync();
-        banner = await Cms.GetPublishedBannerAsync(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+        // Anonymous reads can outlive a circuit during a redirect after sign-out.
+        await using var scope = Scopes.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        listings = await services.GetRequiredService<MarketplaceService>().BrowseListingsAsync();
+        categories = await services.GetRequiredService<MimukDbContext>().Categories.AsNoTracking().Where(x => x.IsActive && x.ParentId == null).OrderBy(x => x.SortOrder).Take(8).ToListAsync();
+        banner = await services.GetRequiredService<CmsService>().GetPublishedBannerAsync(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
     }
 }

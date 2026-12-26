@@ -65,7 +65,7 @@ app.MapGet("/culture/{culture}", (string culture, string? returnUrl, HttpContext
     httpContext.Response.Cookies.Append(CookieRequestCultureProvider.DefaultCookieName,
         CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(culture)),
         new CookieOptions { Expires = DateTimeOffset.UtcNow.AddYears(1), IsEssential = true, SameSite = SameSiteMode.Lax });
-    return Results.LocalRedirect(string.IsNullOrWhiteSpace(returnUrl) || !returnUrl.StartsWith('/') || returnUrl.StartsWith("//") ? "/" : returnUrl);
+    return Results.LocalRedirect(string.IsNullOrWhiteSpace(returnUrl) || !returnUrl.StartsWith('/') || returnUrl.StartsWith("//") || returnUrl.Contains('\\') || returnUrl.Any(char.IsControl) ? "/" : returnUrl);
 });
 app.MapGet("/favicon.ico", () => Results.Redirect("/mimuk.svg"));
 app.MapRazorComponents<App>()

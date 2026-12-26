@@ -10,7 +10,7 @@
     else
     {
         <div class="admin-card table-wrap"><table class="admin-table"><thead><tr><th>Item</th><th>Placed</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th></tr></thead><tbody>
-        @foreach (var order in orders) { <tr><td>@order.Listing?.Title</td><td>@order.CreatedAtUtc.ToLocalTime().ToString("d")</td><td><span class="status-pill">@order.Status</span></td><td>@order.PaymentStatus</td><td>@order.DeliveryStatus</td><td>@order.Total.ToString("N2") @order.Currency</td></tr> }
+        @foreach (var order in orders) { <tr><td data-label="Item">@order.Listing?.Title</td><td data-label="Placed">@order.CreatedAtUtc.ToLocalTime().ToString("d")</td><td data-label="Order"><span class="status-pill">@Label(order.Status)</span></td><td data-label="Payment">@order.PaymentStatus</td><td data-label="Delivery">@Label(order.DeliveryStatus)</td><td data-label="Total">@order.Total.ToString("N2") @order.Currency</td></tr> }
         </tbody></table></div>
     }
 </div>

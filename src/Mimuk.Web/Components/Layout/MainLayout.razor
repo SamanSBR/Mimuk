@@ -1,22 +1,26 @@
 ﻿@inherits LayoutComponentBase
 @using Microsoft.AspNetCore.Components.Authorization
 
-<div class="app-shell">
+<div class="app-shell" data-interactive="@RendererInfo.IsInteractive.ToString().ToLowerInvariant()">
     <header class="topbar">
         <a class="brand" href="/" aria-label="Mimuk home"><span class="brand-mark">m</span><span>mimuk</span></a>
         <nav class="main-nav" aria-label="Main navigation">
             <a href="/search">Discover</a>
             <a href="/sell">Sell on Mimuk</a>
             <AuthorizeView Roles="Administrator"><a href="/admin">Admin studio</a></AuthorizeView>
+            <AuthorizeView>
+                <Authorized><a class="compact-only" href="/account/orders">My Mimuk</a></Authorized>
+                <NotAuthorized><a class="compact-only" href="/Identity/Account/Login">Sign in</a></NotAuthorized>
+            </AuthorizeView>
         </nav>
-        <form class="header-search" method="get" action="/search" role="search"><label class="sr-only" for="header-query">Search Mimuk</label><button type="button" class="header-search-open" onclick="MimukSearch.open()" aria-label="Open search">⌕</button><input id="header-query" name="q" placeholder="Search Mimuk" /><button type="submit" aria-label="Submit search">↗</button></form>
+        <form class="header-search" method="get" action="/search" role="search"><label class="sr-only" for="header-query">Search Mimuk</label><button type="button" class="header-search-open" onclick="MimukSearch.open()" aria-label="Open search">⌕</button><input id="header-query" name="q" placeholder="Search Mimuk" /><button type="submit" aria-label="Submit search">↗</button><button type="button" class="header-search-close" onclick="MimukSearch.close()" aria-label="Close search">×</button></form>
         <div class="top-actions">
-            <a class="culture-link" href="/culture/@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "en" : "fa")?returnUrl=/" aria-label="Switch language">@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "EN" : "فا")</a>
+            <a class="culture-link" data-enhance-nav="false" href="/culture/@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "en" : "fa")?returnUrl=/" aria-label="Switch language">@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "EN" : "فا")</a>
             <button class="icon-button theme-toggle" onclick="MimukTheme.toggle()" aria-label="Toggle color theme" title="Toggle color theme">◐</button>
             <AuthorizeView>
                 <Authorized>
                     <a class="avatar-link" href="/account/orders">My Mimuk</a>
-                    <form method="post" action="/Identity/Account/Logout"><AntiforgeryToken /><button class="text-button" type="submit">Sign out</button></form>
+                    <form method="post" action="/Identity/Account/Logout?returnUrl=/"><AntiforgeryToken /><button class="text-button" type="submit">Sign out</button></form>
                 </Authorized>
                 <NotAuthorized><a class="login-link" href="/Identity/Account/Login">Sign in</a><a class="button primary small" href="/Identity/Account/Register">Join Mimuk</a></NotAuthorized>
             </AuthorizeView>
@@ -25,6 +29,3 @@
     <main>@Body</main>
     <footer class="site-footer"><a class="brand footer-brand" href="/"><span class="brand-mark">m</span><span>mimuk</span></a><span>Thoughtful finds, from people who care.</span><span>© 2026 Mimuk</span></footer>
 </div>
-
-@code {
-}

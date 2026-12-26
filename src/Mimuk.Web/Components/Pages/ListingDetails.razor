@@ -1,5 +1,6 @@
 @page "/listing/{Id:guid}"
 @inject MarketplaceService Marketplace
+@inject IServiceScopeFactory Scopes
 
 <PageTitle>@(listing?.Title ?? "Listing") | Mimuk</PageTitle>
 <div class="page-wrap">
@@ -47,7 +48,11 @@
         attemptId = Guid.NewGuid();
         paid = false;
         message = error = null;
-        listing = await Marketplace.GetListingAsync(Id);
+        var requested = Id;
+        listing = null;
+        await using var scope = Scopes.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<MarketplaceService>().GetListingAsync(requested);
+        if (requested == Id) listing = result;
     }
     private async Task BuyAsync()
     {
