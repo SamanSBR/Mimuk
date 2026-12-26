@@ -19,6 +19,7 @@
         <form class="header-search" method="get" action="/search" role="search"><label class="sr-only" for="header-query">Search Mimuk</label><button type="button" class="header-search-open" onclick="MimukSearch.open()" aria-label="Open search"><MarketIcon Name="search" /></button><input id="header-query" name="q" placeholder="@ChatView.T("Search Mimuk","جستجو در میموک")" /><button type="submit" aria-label="Submit search"><MarketIcon Name="search" /></button><button type="button" class="header-search-close" onclick="MimukSearch.close()" aria-label="Close search">×</button></form>
         <div class="top-actions">
             <AuthorizeView><MessageLink /><NotificationLink /></AuthorizeView>
+            <button class="icon-button personalize-trigger" type="button" onclick="MimukPersonalize.open()" aria-haspopup="dialog" aria-controls="personalize-dialog" aria-label="@ChatView.T("Personalize Mimuk","شخصی‌سازی میموک")" title="@ChatView.T("Personalize Mimuk","شخصی‌سازی میموک")">✦</button>
             <a class="culture-link" data-enhance-nav="false" href="/culture/@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "en" : "fa")?returnUrl=@Uri.EscapeDataString(new Uri(Nav.Uri).PathAndQuery)" aria-label="Switch language">@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "EN" : "فا")</a>
             <button class="icon-button theme-toggle" onclick="MimukTheme.toggle()" aria-label="Toggle color theme" title="Toggle color theme">◐</button>
             <AuthorizeView>
@@ -31,5 +32,71 @@
         </div>
     </header>
     <main id="main-content">@Body</main>
-    <footer class="site-footer"><a class="brand footer-brand" href="/"><span class="brand-mark">m</span><span>mimuk</span></a><span>© 2026 Mimuk</span></footer>
+    <footer class="site-footer">
+        <a class="brand footer-brand" href="/"><span class="brand-mark">m</span><span>mimuk</span></a>
+        <nav class="footer-nav" aria-label="@ChatView.T("Footer navigation","دسترسی پایین صفحه")">
+            <a href="/search">@ChatView.T("Discover","جستجو")</a>
+            <a href="/sell">@ChatView.T("Sell","فروش")</a>
+            <AuthorizeView><Authorized><a href="/account/orders">@ChatView.T("My Mimuk","میموک من")</a></Authorized></AuthorizeView>
+        </nav>
+        <span>© 2026 Mimuk</span>
+    </footer>
+    <dialog id="personalize-dialog" class="personalize-dialog" aria-labelledby="personalize-title">
+        <div class="personalize-panel">
+            <header class="personalize-header">
+                <div>
+                    <span class="eyebrow">@ChatView.T("Make it yours","برای خودت تنظیم کن")</span>
+                    <h2 id="personalize-title">@ChatView.T("Personalize Mimuk","شخصی‌سازی میموک")</h2>
+                    <p>@ChatView.T("Choose a preset and accent. Changes are saved on this device.","یک طرح و رنگ انتخاب کنید. تنظیمات روی این دستگاه ذخیره می‌شوند.")</p>
+                </div>
+                <button class="personalize-close" type="button" aria-label="@ChatView.T("Close personalization","بستن شخصی‌سازی")">×</button>
+            </header>
+            <section class="personalize-section" aria-labelledby="personalize-preset-title">
+                <h3 id="personalize-preset-title">@ChatView.T("Style preset","طرح ظاهری")</h3>
+                <div class="personalize-presets" role="radiogroup" aria-label="@ChatView.T("Style preset","طرح ظاهری")">
+                    <button type="button" class="personalize-preset" data-preset="classic" aria-pressed="false">
+                        <span class="preset-sample preset-classic"><i></i><i></i></span>
+                        <strong>@ChatView.T("Classic","کلاسیک")</strong>
+                        <small>@ChatView.T("Warm and editorial","گرم و مجله‌ای")</small>
+                    </button>
+                    <button type="button" class="personalize-preset" data-preset="calm" aria-pressed="false">
+                        <span class="preset-sample preset-calm"><i></i><i></i></span>
+                        <strong>@ChatView.T("Calm","آرام")</strong>
+                        <small>@ChatView.T("Soft and spacious","ملایم و باز")</small>
+                    </button>
+                    <button type="button" class="personalize-preset" data-preset="compact" aria-pressed="false">
+                        <span class="preset-sample preset-compact"><i></i><i></i></span>
+                        <strong>@ChatView.T("Compact","فشرده")</strong>
+                        <small>@ChatView.T("Dense and efficient","فشرده و سریع")</small>
+                    </button>
+                </div>
+            </section>
+            <section class="personalize-section" aria-labelledby="personalize-accent-title">
+                <div class="personalize-section-heading">
+                    <h3 id="personalize-accent-title">@ChatView.T("Accent color","رنگ اصلی")</h3>
+                    <label class="custom-accent" for="personalize-custom-accent">@ChatView.T("Custom","دلخواه")</label>
+                </div>
+                <div class="personalize-swatches" role="radiogroup" aria-label="@ChatView.T("Accent color","رنگ اصلی")">
+                    <button type="button" class="personalize-swatch" data-accent="#c94f32" style="--swatch:#c94f32" aria-label="@ChatView.T("Terracotta","آجری")" aria-pressed="false"></button>
+                    <button type="button" class="personalize-swatch" data-accent="#31584b" style="--swatch:#31584b" aria-label="@ChatView.T("Forest","جنگلی")" aria-pressed="false"></button>
+                    <button type="button" class="personalize-swatch" data-accent="#3665a8" style="--swatch:#3665a8" aria-label="@ChatView.T("Cobalt","کبالت")" aria-pressed="false"></button>
+                    <button type="button" class="personalize-swatch" data-accent="#76578d" style="--swatch:#76578d" aria-label="@ChatView.T("Plum","آلو")" aria-pressed="false"></button>
+                    <input id="personalize-custom-accent" class="personalize-custom-input" type="color" value="#c94f32" aria-label="@ChatView.T("Custom accent color","رنگ دلخواه")" />
+                </div>
+            </section>
+            <section class="personalize-preview" aria-label="@ChatView.T("Live preview","پیش‌نمایش زنده")">
+                <div>
+                    <span class="personalize-preview-label">@ChatView.T("Live preview","پیش‌نمایش زنده")</span>
+                    <strong>@ChatView.T("A considered find","یک انتخاب دقیق")</strong>
+                    <small>@ChatView.T("Your style, applied instantly.","سبک شما، با اعمال فوری.")</small>
+                </div>
+                <button type="button" class="button primary" tabindex="-1">@ChatView.T("Preview","پیش‌نمایش")</button>
+            </section>
+            <footer class="personalize-footer">
+                <span class="personalize-status" role="status" aria-live="polite"></span>
+                <button type="button" class="button secondary personalize-reset">@ChatView.T("Reset","بازنشانی")</button>
+                <button type="button" class="button primary personalize-done">@ChatView.T("Done","انجام شد")</button>
+            </footer>
+        </div>
+    </dialog>
 </div>
