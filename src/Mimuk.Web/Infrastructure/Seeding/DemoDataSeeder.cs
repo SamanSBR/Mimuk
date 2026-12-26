@@ -52,6 +52,18 @@ public sealed class DemoDataSeeder(
         ["Tools"] = ["Wera precision screwdriver set", "Bosch 18V cordless drill", "Japanese pull saw", "Cast iron bench vice", "Makita random orbit sander", "Folding garden pruning saw"]
     };
 
+    public static async Task RejectDemoAccountsAsync(MimukDbContext db)
+    {
+        var ids = Enumerable.Range(0, 20).Select(SellerEmail)
+            .Concat(Enumerable.Range(0, 100).Select(BuyerEmail))
+            .Append("admin@market.test").Select(email => Id($"user:{email}")).ToArray();
+        if (await db.Users.AnyAsync(user => ids.Contains(user.Id)))
+            throw new InvalidOperationException("This database contains demo accounts. Use a separate database outside Development.");
+    }
+
+    private static string SellerEmail(int i) => i == 0 ? "seller@market.test" : $"seller{i:00}@market.test";
+    private static string BuyerEmail(int i) => i == 0 ? "buyer@market.test" : $"buyer{i:000}@market.test";
+
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         foreach (var roleName in new[] { "Administrator", "Seller", "Buyer" })
@@ -63,7 +75,7 @@ public sealed class DemoDataSeeder(
         var sellerUsers = new List<ApplicationUser>(20);
         for (var i = 0; i < 20; i++)
         {
-            var email = i == 0 ? "seller@market.test" : $"seller{i:00}@market.test";
+            var email = SellerEmail(i);
             var user = await GetOrCreateUser(email, StoreNames[i], "seller", cancellationToken);
             await EnsureRole(user, "Seller");
             sellerUsers.Add(user);
@@ -71,7 +83,7 @@ public sealed class DemoDataSeeder(
         var buyerUsers = new List<ApplicationUser>(100);
         for (var i = 0; i < 100; i++)
         {
-            var email = i == 0 ? "buyer@market.test" : $"buyer{i:000}@market.test";
+            var email = BuyerEmail(i);
             var user = await GetOrCreateUser(email, $"Buyer {i + 1:000}", "buyer", cancellationToken);
             await EnsureRole(user, "Buyer");
             buyerUsers.Add(user);
@@ -199,7 +211,12 @@ public sealed class DemoDataSeeder(
     private async Task<ApplicationUser> GetOrCreateUser(string email, string displayName, string password, CancellationToken cancellationToken)
     {
         var user = await users.FindByEmailAsync(email);
-        if (user is not null) return user;
+        if (user is not null)
+        {
+            if (user.Id != Id($"user:{email}"))
+                throw new InvalidOperationException($"Demo address {email} belongs to an existing account. Choose a separate database.");
+            return user;
+        }
         var dateSeed = BitConverter.ToUInt32(SHA256.HashData(Encoding.UTF8.GetBytes(email)), 0);
         user = new ApplicationUser { Id = Id($"user:{email}"), UserName = email, Email = email, DisplayName = displayName, EmailConfirmed = true, CreatedAtUtc = Epoch.AddDays(dateSeed % 340) };
         Ensure(await users.CreateAsync(user, password));

@@ -60,4 +60,16 @@ Implemented routes are `/`, `/search`, `/listing/{guid}`, `/sell`, `/admin`, `/a
 
 There is no cart, address management, customer profile editor, seller public profile, per-order details screen, payment history page, media library, email delivery, dispute handling, shipment tracking, or seller payout integration. Auctions and negotiated offers are modeled as enum values but are not available in the workflow. Production deployment and administrator provisioning remain operator tasks.
 
-Release build and automated business-rule tests run with `dotnet build Mimuk.slnx -c Release` and `dotnet test Mimuk.slnx -c Release`.
+Outside Development the host requires an explicit connection string and refuses a database containing the deterministic demo account IDs. Demo seeding also refuses to assign roles to unrelated accounts using demo email addresses.
+
+## Release regression suite
+
+The PostgreSQL tests create and remove uniquely named test schemas in a dedicated database. Without `MIMUK_TEST_POSTGRES` these tests are skipped.
+
+```sh
+# Once, on the local Compose instance
+docker compose exec -T db createdb -U mimuk mimuk_tests
+export MIMUK_TEST_POSTGRES='Host=localhost;Database=mimuk_tests;Username=mimuk;Password=local-dev-only'
+dotnet build Mimuk.slnx -c Release
+dotnet test Mimuk.slnx -c Release --no-build
+```

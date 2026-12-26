@@ -2,6 +2,7 @@ using Mimuk.Web.Components;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Mimuk.Web.Infrastructure;
+using Mimuk.Web.Infrastructure.Seeding;
 using Mimuk.Web.Modules.Identity;
 using Mimuk.Web.Modules.Cms;
 using Mimuk.Web.Modules.Catalog;
@@ -23,26 +24,10 @@ builder.Services.AddRazorPages();
 builder.Services.AddCascadingAuthenticationState();
 
 var connectionString = builder.Configuration.GetConnectionString("Mimuk")
-    ?? "Host=localhost;Database=mimuk;Username=mimuk;Password=local-dev-only";
-builder.Services.AddDbContext<MimukDbContext>(options => options.UseNpgsql(connectionString));
-builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
-    {
-        options.User.RequireUniqueEmail = true;
-        if (builder.Environment.IsDevelopment())
-        {
-            options.Password.RequiredLength = 4;
-            options.Password.RequireDigit = false;
-            options.Password.RequireLowercase = false;
-            options.Password.RequireUppercase = false;
-            options.Password.RequireNonAlphanumeric = false;
-            options.SignIn.RequireConfirmedAccount = false;
-        }
-        else options.Password.RequiredLength = 12;
-        options.Lockout.MaxFailedAccessAttempts = 5;
-        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-    })
-    .AddRoles<IdentityRole<Guid>>()
-    .AddEntityFrameworkStores<MimukDbContext>();
+    ?? (builder.Environment.IsDevelopment()
+        ? "Host=localhost;Database=mimuk;Username=mimuk;Password=local-dev-only"
+        : throw new InvalidOperationException("Set ConnectionStrings__Mimuk outside Development."));
+builder.Services.AddMarketplaceIdentity(builder.Environment, connectionString);
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<IActorContext, BlazorActorContext>();
 builder.Services.AddScoped<ListingService>();
@@ -93,7 +78,12 @@ if ((seed || adopt) && !app.Environment.IsDevelopment())
 if (adopt && seed)
     throw new InvalidOperationException("Adopt the baseline separately before seeding.");
 
-if (app.Environment.IsDevelopment())
+if (!app.Environment.IsDevelopment())
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await DemoDataSeeder.RejectDemoAccountsAsync(scope.ServiceProvider.GetRequiredService<MimukDbContext>());
+}
+else
 {
     if (seed && !args.Contains("--confirm-demo-seed", StringComparer.Ordinal))
         throw new InvalidOperationException("Demo seeding is additive and idempotent. Repeat with --confirm-demo-seed to confirm writing demo records to the configured Development database.");
@@ -113,7 +103,7 @@ if (app.Environment.IsDevelopment())
 
     if (seed)
     {
-        var seeder = new Mimuk.Web.Infrastructure.Seeding.DemoDataSeeder(
+        var seeder = new DemoDataSeeder(
             db,
             scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
             roles);
