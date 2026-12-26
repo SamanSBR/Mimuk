@@ -1,0 +1,16 @@
+@page
+@model Mimuk.Web.Areas.Identity.Pages.Account.LogoutModel
+@{
+    ViewData["Title"] = "Sign out";
+}
+<h1>Sign out of Mimuk</h1>
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <p>Sign out on this device when you’re finished.</p>
+    <form method="post"><button type="submit">Sign out</button></form>
+}
+else
+{
+    <p>You’re signed out.</p>
+    <a asp-page="Login">Sign in</a>
+}

@@ -9,10 +9,21 @@
 </head>
 <body class="identity-page">
   <main class="identity-shell">
-    <header class="identity-header"><a class="brand identity-brand" href="/"><span class="brand-mark">m</span><span>mimuk</span></a><div class="identity-controls"><a href="/culture/@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "en" : "fa")?returnUrl=@Context.Request.Path" aria-label="Switch language">@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "EN" : "فا")</a><button type="button" class="icon-button theme-toggle" onclick="MimukTheme.toggle()" aria-label="Toggle color theme">◐</button></div></header>
-    <section class="identity-card">@RenderBody()</section>
+    <header class="identity-header"><a class="brand identity-brand" href="/"><span class="brand-mark">m</span><span>mimuk</span></a><div class="identity-controls"><a href="/culture/@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "en" : "fa")?returnUrl=@Uri.EscapeDataString(Context.Request.Path + Context.Request.QueryString)" aria-label="Switch language">@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "EN" : "فا")</a><button type="button" class="icon-button theme-toggle" onclick="MimukTheme.toggle()" aria-label="Toggle color theme">◐</button></div></header>
+    <section class="identity-card">
+      @if (Context.Request.Path.StartsWithSegments("/Identity/Account/ForgotPassword"))
+      {
+          <p class="callout">Password reset emails aren’t available in this version of Mimuk.</p>
+      }
+      @RenderBody()
+    </section>
     <a class="identity-back" href="/">← Back to Mimuk</a>
   </main>
   <script src="/theme.js"></script>
+  @if (IsSectionDefined("Scripts"))
+  {
+      <script src="/Identity/lib/jquery/dist/jquery.min.js"></script>
+      @await RenderSectionAsync("Scripts")
+  }
 </body>
 </html>
