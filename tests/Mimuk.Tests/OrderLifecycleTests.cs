@@ -122,7 +122,7 @@ public sealed partial class PostgresTests
     }
 
     [PostgresFact]
-    public async Task Expiration_during_provider_call_discards_confirmation()
+    public async Task Expiration_during_provider_call_preserves_charge_and_escalates_for_recovery()
     {
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<MimukDbContext>();
@@ -130,10 +130,11 @@ public sealed partial class PostgresTests
         var (listing, _, market) = await SetupOrderAsync(db, clock, new SlowConfirmation(clock));
         var order = await market.CreateOrderAsync(listing.Id);
         Assert.Equal(clock.Now.AddMinutes(15), order.ExpiresAtUtc);
-        await Assert.ThrowsAsync<DomainRuleException>(() => market.PayAsync(order.Id, "slow-confirmation"));
+        var payment = await market.PayAsync(order.Id, "slow-confirmation");
         Assert.Equal(OrderStatus.Expired, (await db.Orders.SingleAsync()).Status);
-        Assert.Empty(await db.FinancialEvents.ToListAsync());
-        Assert.Empty(await db.Payments.ToListAsync());
+        Assert.Equal(PaymentStatus.NeedsReview, payment.Status);
+        Assert.Equal(1, await db.FinancialEvents.CountAsync(x => x.EventType == FinancialEvent.PaymentConfirmed));
+        Assert.Equal(payment.Amount, (await db.FinancialEvents.SingleAsync()).Amount);
     }
 
     [PostgresFact]

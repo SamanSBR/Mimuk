@@ -22,6 +22,7 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
     public DbSet<Listing> Listings => Set<Listing>();
     public DbSet<MarketplaceOrder> Orders => Set<MarketplaceOrder>();
     public DbSet<PaymentRecord> Payments => Set<PaymentRecord>();
+    public DbSet<PaymentReconciliationAudit> PaymentReconciliationAudits => Set<PaymentReconciliationAudit>();
     public DbSet<FinancialEvent> FinancialEvents => Set<FinancialEvent>();
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
     public DbSet<ListingMedia> ListingMedia => Set<ListingMedia>();
@@ -66,8 +67,20 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
         {
             e.ToTable("payment_records");
             e.HasIndex(x => x.IdempotencyKey).IsUnique();
+            e.HasIndex(x => x.OrderId).IsUnique();
             e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.Property(x => x.ProviderAmount).HasPrecision(18, 2);
+            e.Property(x => x.ProviderCurrency).HasMaxLength(3);
+            e.Property(x => x.ProviderIdempotencyKey).HasMaxLength(140).IsRequired();
             e.HasOne(x => x.Order).WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<PaymentReconciliationAudit>(e =>
+        {
+            e.ToTable("payment_reconciliation_audits");
+            e.HasIndex(x => new { x.PaymentId, x.AttemptedAtUtc });
+            e.Property(x => x.ProviderStatus).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Outcome).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Detail).HasMaxLength(500).IsRequired();
         });
         builder.Entity<FinancialEvent>(e =>
         {

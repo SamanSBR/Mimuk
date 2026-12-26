@@ -1,17 +1,115 @@
 namespace Mimuk.Web.Modules.Payments;
 
-public sealed record ProviderPaymentResult(bool Confirmed, string Reference, string Description);
+using System.Text.Json;
+
+public sealed record ProviderPaymentResult(bool Confirmed, string Reference, string Description,
+    ProviderOperationStatus Status = ProviderOperationStatus.Confirmed);
+public enum ProviderOperationStatus { Unknown, Pending, Confirmed, Rejected }
+public enum SimulatedPaymentMode { Success, ExplicitRejection, TimeoutBeforeProcessing, TimeoutAfterProcessing, DelayedConfirmation, TemporarilyUnavailable }
+public sealed record ProviderOperationSnapshot(ProviderOperationStatus Status, string Reference, Guid? OrderId, decimal? Amount, string? Currency);
 
 public interface IPaymentProvider
 {
     Task<ProviderPaymentResult> ConfirmAsync(Guid orderId, decimal amount, string currency, string idempotencyKey, CancellationToken cancellationToken);
+    Task<ProviderOperationStatus> GetStatusAsync(string idempotencyKey, CancellationToken cancellationToken) =>
+        Task.FromResult(ProviderOperationStatus.Unknown);
+    async Task<ProviderOperationSnapshot> GetOperationAsync(string idempotencyKey, CancellationToken cancellationToken) =>
+        new(await GetStatusAsync(idempotencyKey, cancellationToken), "", null, null, null);
 }
 
 public sealed class SimulatedPaymentProvider : IPaymentProvider
 {
+    private readonly SimulatedProviderState state;
+    public SimulatedPaymentMode Mode { get; set; } = Enum.TryParse<SimulatedPaymentMode>(Environment.GetEnvironmentVariable("MIMUK_SIMULATOR_MODE"), true, out var mode) ? mode : SimulatedPaymentMode.Success;
+    public SimulatedPaymentProvider(string? statePath = null) => state = string.IsNullOrWhiteSpace(statePath)
+        ? SimulatedProviderState.Default : new SimulatedProviderState(statePath);
     public Task<ProviderPaymentResult> ConfirmAsync(Guid orderId, decimal amount, string currency, string idempotencyKey, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(new ProviderPaymentResult(true, $"SIM-{idempotencyKey[..12]}", "Simulated payment; no money was processed."));
+        var reference = $"SIM-{idempotencyKey[..Math.Min(12, idempotencyKey.Length)]}";
+        var result = state.Confirm(idempotencyKey, orderId, amount, currency, reference, Mode);
+        return Task.FromResult(result);
     }
+
+    public Task<ProviderOperationStatus> GetStatusAsync(string idempotencyKey, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(state.Status(idempotencyKey));
+    }
+
+    public Task<ProviderOperationSnapshot> GetOperationAsync(string idempotencyKey, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(state.Snapshot(idempotencyKey));
+    }
+}
+
+internal sealed class SimulatedProviderState
+{
+    private readonly object gate = new();
+    private readonly string path;
+    private static readonly Lazy<SimulatedProviderState> Instance = new(() => new());
+    public static SimulatedProviderState Default => Instance.Value;
+    public SimulatedProviderState(string? statePath = null) => path = statePath ?? Environment.GetEnvironmentVariable("MIMUK_SIMULATOR_STATE") ??
+        System.IO.Path.Combine(AppContext.BaseDirectory, "simulated-provider-state.json");
+
+    private Dictionary<string, StoredPayment> Read()
+    {
+        lock (gate)
+        {
+            if (!File.Exists(path)) return new(StringComparer.Ordinal);
+            return JsonSerializer.Deserialize<Dictionary<string, StoredPayment>>(File.ReadAllText(path)) ?? new(StringComparer.Ordinal);
+        }
+    }
+
+    private void Write(Dictionary<string, StoredPayment> rows)
+    {
+        lock (gate)
+        {
+            var directory = System.IO.Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(rows));
+            File.Move(temp, path, true);
+        }
+    }
+
+    public ProviderPaymentResult Confirm(string key, Guid orderId, decimal amount, string currency, string reference, SimulatedPaymentMode mode)
+    {
+        if (mode == SimulatedPaymentMode.TemporarilyUnavailable) throw new IOException("Simulated provider is temporarily unavailable.");
+        if (mode == SimulatedPaymentMode.TimeoutBeforeProcessing) throw new TimeoutException("Simulated timeout before processing.");
+        var rows = Read();
+        if (!rows.TryGetValue(key, out var existing))
+        {
+            var status = mode == SimulatedPaymentMode.ExplicitRejection ? ProviderOperationStatus.Rejected :
+                mode == SimulatedPaymentMode.DelayedConfirmation ? ProviderOperationStatus.Pending : ProviderOperationStatus.Confirmed;
+            existing = new(orderId, amount, currency, reference, status);
+            rows[key] = existing;
+            Write(rows);
+        }
+        if (mode == SimulatedPaymentMode.TimeoutAfterProcessing && existing.Status == ProviderOperationStatus.Confirmed)
+            throw new TimeoutException("Simulated timeout after successful processing.");
+        return new(existing.Status == ProviderOperationStatus.Confirmed, existing.Reference,
+            existing.Status == ProviderOperationStatus.Confirmed ? "Simulated payment; no money was processed." : "Simulated payment was rejected or delayed.", existing.Status);
+    }
+
+    public ProviderOperationStatus Status(string key)
+    {
+        var rows = Read();
+        if (!rows.TryGetValue(key, out var row)) return ProviderOperationStatus.Unknown;
+        if (row.Status != ProviderOperationStatus.Pending) return row.Status;
+        row = row with { Status = ProviderOperationStatus.Confirmed };
+        rows[key] = row;
+        Write(rows);
+        return row.Status;
+    }
+
+    public ProviderOperationSnapshot Snapshot(string key)
+    {
+        var status = Status(key);
+        var row = Read().GetValueOrDefault(key);
+        return row is null ? new(status, "", null, null, null) : new(status, row.Reference, row.OrderId, row.Amount, row.Currency);
+    }
+
+    private sealed record StoredPayment(Guid OrderId, decimal Amount, string Currency, string Reference, ProviderOperationStatus Status);
 }

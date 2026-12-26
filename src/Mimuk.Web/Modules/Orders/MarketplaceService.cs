@@ -83,70 +83,195 @@ public sealed class MarketplaceService(MimukDbContext context, IActorContext act
             throw new DomainRuleException("Payment idempotency key must be between 16 and 128 characters.");
 
         var buyerId = await actor.GetUserIdAsync();
-        await using var db = context.CreateUnitOfWork();
-        await using var transaction = await LockOrderAsync(db, orderId, cancellationToken);
-        var order = await LockedPurchaseAsync(db, orderId, buyerId, cancellationToken);
-        if (transaction is not null)
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT pg_advisory_xact_lock(2, hashtext({idempotencyKey}))", cancellationToken);
-
-        var priorKey = await db.Payments.Include(x => x.Order)
-            .SingleOrDefaultAsync(x => x.IdempotencyKey == idempotencyKey, cancellationToken);
-        if (priorKey is not null)
+        PaymentRecord? payment;
+        var providerKey = $"mimuk-payment-{orderId:N}";
+        await using (var db = context.CreateUnitOfWork())
+        await using (var transaction = await LockOrderAsync(db, orderId, cancellationToken))
         {
-            if (priorKey.OrderId != orderId) throw new DomainRuleException("This idempotency key belongs to a different order.");
-            return priorKey;
-        }
-
-        var existing = await db.Payments.SingleOrDefaultAsync(x => x.OrderId == orderId && x.Status == PaymentStatus.Confirmed, cancellationToken);
-        if (existing is not null) return existing;
-        if (order.Status != OrderStatus.Created || order.PaymentStatus != PaymentStatus.Pending)
-            throw new DomainRuleException($"This order is {order.Status} and cannot be paid.");
-
-        async Task RejectAsync(OrderStatus status, string message)
-        {
-            order.CloseUnpaid(status);
-            await SaveAsync(db, transaction, cancellationToken);
-            throw new DomainRuleException(message);
-        }
-
-        var listing = await AvailableListingAsync(db, order.ListingId, buyerId, cancellationToken);
-        if (time.GetUtcNow() >= order.ExpiresAtUtc)
-            await RejectAsync(OrderStatus.Expired, "The payment window has expired.");
-        if (listing is null || listing.Price != order.Total || listing.Currency != order.Currency || listing.SellerId != order.SellerId)
-            await RejectAsync(OrderStatus.Invalidated, "The listing or its price changed. Review the current offer before ordering again.");
-
-        var providerResult = await paymentProvider.ConfirmAsync(order.Id, order.Total, order.Currency, idempotencyKey, cancellationToken);
-        var confirmedAt = time.GetUtcNow();
-        if (confirmedAt >= order.ExpiresAtUtc)
-            await RejectAsync(OrderStatus.Expired, "The payment window expired before confirmation.");
-        var payment = new PaymentRecord
-        {
-            OrderId = order.Id,
-            CreatedAtUtc = confirmedAt,
-            IdempotencyKey = idempotencyKey,
-            ProviderReference = providerResult.Reference,
-            Amount = order.Total,
-            Currency = order.Currency,
-            Status = providerResult.Confirmed ? PaymentStatus.Confirmed : PaymentStatus.Failed
-        };
-        db.Payments.Add(payment);
-        if (providerResult.Confirmed)
-        {
-            order.ConfirmPayment();
-            listing!.MarkSold();
-            await OpenOrders.CloseAsync(db, order.ListingId, confirmedAt, cancellationToken, order.Id);
-            db.FinancialEvents.Add(new FinancialEvent
+            var order = await LockedPurchaseAsync(db, orderId, buyerId, cancellationToken);
+            var byRequest = await db.Payments.SingleOrDefaultAsync(x => x.IdempotencyKey == idempotencyKey, cancellationToken);
+            if (byRequest is not null && byRequest.OrderId != orderId)
+                throw new DomainRuleException("This idempotency key belongs to a different order.");
+            payment = await db.Payments.SingleOrDefaultAsync(x => x.OrderId == orderId, cancellationToken);
+            if (payment is null)
             {
-                OrderId = order.Id,
-                PaymentId = payment.Id,
-                OccurredAtUtc = confirmedAt,
-                EventType = FinancialEvent.PaymentConfirmed,
-                Amount = order.Total,
-                Currency = order.Currency
-            });
+                if (order.Status != OrderStatus.Created || order.PaymentStatus != PaymentStatus.Pending)
+                    throw new DomainRuleException($"This order is {order.Status} and cannot be paid.");
+                var listing = await AvailableListingAsync(db, order.ListingId, buyerId, cancellationToken);
+                if (time.GetUtcNow() >= order.ExpiresAtUtc)
+                {
+                    order.CloseUnpaid(OrderStatus.Expired);
+                    await SaveAsync(db, transaction, cancellationToken);
+                    throw new DomainRuleException("The payment window has expired.");
+                }
+                if (listing is null || listing.Price != order.Total || listing.Currency != order.Currency || listing.SellerId != order.SellerId)
+                {
+                    order.CloseUnpaid(OrderStatus.Invalidated);
+                    await SaveAsync(db, transaction, cancellationToken);
+                    throw new DomainRuleException("The listing or its price changed. Review the current offer before ordering again.");
+                }
+                if (await db.Payments.AnyAsync(p => p.OrderId != orderId &&
+                    (p.Status == PaymentStatus.Pending || p.Status == PaymentStatus.Unknown) &&
+                    db.Orders.Any(o => o.Id == p.OrderId && o.ListingId == order.ListingId), cancellationToken))
+                    throw new DomainRuleException("Another payment for this listing has an unresolved provider outcome.");
+                payment = new PaymentRecord { OrderId = orderId, CreatedAtUtc = time.GetUtcNow(),
+                    IdempotencyKey = idempotencyKey, ProviderIdempotencyKey = providerKey, ProviderReference = providerKey, Amount = order.Total,
+                    Currency = order.Currency, Status = PaymentStatus.Pending };
+                db.Payments.Add(payment);
+                await SaveAsync(db, transaction, cancellationToken); // durable intent before provider contact
+            }
+            else if (payment.Status is PaymentStatus.Confirmed or PaymentStatus.Failed or PaymentStatus.NeedsReview)
+                return payment;
+            else if (payment.IdempotencyKey != idempotencyKey && byRequest is not null)
+                throw new DomainRuleException("This idempotency key belongs to a different payment operation.");
         }
-        await SaveAsync(db, transaction, cancellationToken);
+
+        await BeginPaymentAttemptAsync(orderId, cancellationToken);
+
+        ProviderOperationStatus providerStatus;
+        ProviderPaymentResult providerResult;
+        ProviderOperationSnapshot providerSnapshot;
+        try
+        {
+            providerSnapshot = await paymentProvider.GetOperationAsync(providerKey, cancellationToken);
+            providerStatus = providerSnapshot.Status;
+            if (providerStatus == ProviderOperationStatus.Unknown)
+            {
+                providerResult = await paymentProvider.ConfirmAsync(orderId, payment.Amount, payment.Currency, providerKey, cancellationToken);
+                providerStatus = !providerResult.Confirmed && providerResult.Status == ProviderOperationStatus.Confirmed
+                    ? ProviderOperationStatus.Rejected : providerResult.Status;
+                providerSnapshot = providerStatus == ProviderOperationStatus.Pending
+                    ? new(providerStatus, providerResult.Reference, orderId, payment.Amount, payment.Currency)
+                    : await paymentProvider.GetOperationAsync(providerKey, cancellationToken);
+                if (providerSnapshot.Status == ProviderOperationStatus.Unknown)
+                    providerSnapshot = new(providerStatus, providerResult.Reference, orderId, payment.Amount, payment.Currency);
+            }
+            else providerResult = new(providerStatus == ProviderOperationStatus.Confirmed, providerSnapshot.Reference, "Recovered from provider status.", providerStatus);
+        }
+        catch (Exception ex)
+        {
+            await SetPaymentStatusAsync(orderId, PaymentStatus.Unknown, ex.Message, cancellationToken);
+            throw;
+        }
+        return await FinalizePaymentAsync(orderId, providerStatus, providerResult.Reference, cancellationToken, providerSnapshot);
+    }
+
+    public async Task<int> ReconcilePaymentsAsync(CancellationToken cancellationToken = default)
+    {
+        if (!await actor.IsAdministratorAsync()) throw new UnauthorizedAccessException("Administrator access is required.");
+        await using var db = context.CreateUnitOfWork();
+        var ids = await db.Payments.AsNoTracking().Where(p => p.Status == PaymentStatus.Pending || p.Status == PaymentStatus.Unknown)
+            .OrderBy(p => p.CreatedAtUtc).Select(p => p.OrderId).Take(100).ToListAsync(cancellationToken);
+        var recovered = 0;
+        foreach (var id in ids)
+        {
+            var key = $"mimuk-payment-{id:N}";
+            var snapshot = await paymentProvider.GetOperationAsync(key, cancellationToken);
+            var state = snapshot.Status;
+            if (state == ProviderOperationStatus.Unknown)
+            {
+                await WriteAuditAsync(id, state, "ManualReview", "Provider has no authoritative record for this operation.", cancellationToken);
+                continue;
+            }
+            var payment = await FinalizePaymentAsync(id, state, snapshot.Reference, cancellationToken, snapshot);
+            if (payment.Status is PaymentStatus.Confirmed or PaymentStatus.Failed) recovered++;
+        }
+        return recovered;
+    }
+
+    private async Task BeginPaymentAttemptAsync(Guid id, CancellationToken token)
+    {
+        await using var db = context.CreateUnitOfWork();
+        await using var tx = await LockOrderAsync(db, id, token);
+        var payment = await db.Payments.SingleAsync(p => p.OrderId == id, token);
+        payment.AttemptCount++;
+        payment.LastAttemptAtUtc = time.GetUtcNow();
+        db.PaymentReconciliationAudits.Add(new PaymentReconciliationAudit { PaymentId = payment.Id,
+            AttemptedAtUtc = time.GetUtcNow(), ProviderStatus = payment.Status.ToString(), Outcome = "Submitted",
+            Detail = $"Provider operation {payment.ProviderIdempotencyKey} submitted; attempt {payment.AttemptCount}." });
+        await SaveAsync(db, tx, token);
+    }
+
+    private async Task WriteAuditAsync(Guid id, ProviderOperationStatus state, string outcome, string detail, CancellationToken token)
+    {
+        await using var db = context.CreateUnitOfWork();
+        var payment = await db.Payments.AsNoTracking().SingleAsync(p => p.OrderId == id, token);
+        db.PaymentReconciliationAudits.Add(new PaymentReconciliationAudit { PaymentId = payment.Id,
+            AttemptedAtUtc = time.GetUtcNow(), ProviderStatus = state.ToString(), Outcome = outcome,
+            Detail = detail.Length > 500 ? detail[..500] : detail });
+        await db.SaveChangesAsync(token);
+    }
+
+    private async Task SetPaymentStatusAsync(Guid id, PaymentStatus status, string detail, CancellationToken token)
+    {
+        await using var db = context.CreateUnitOfWork();
+        await using var tx = await LockOrderAsync(db, id, token);
+        var payment = await db.Payments.SingleAsync(p => p.OrderId == id, token);
+        if (payment.Status != PaymentStatus.Confirmed) payment.Status = status;
+        db.PaymentReconciliationAudits.Add(new PaymentReconciliationAudit { PaymentId = payment.Id,
+            AttemptedAtUtc = time.GetUtcNow(), ProviderStatus = "Unknown", Outcome = "ManualReview",
+            Detail = detail.Length > 500 ? detail[..500] : detail });
+        await SaveAsync(db, tx, token);
+    }
+
+    private async Task<PaymentRecord> FinalizePaymentAsync(Guid id, ProviderOperationStatus state, string reference,
+        CancellationToken token, ProviderOperationSnapshot? providerSnapshot = null)
+    {
+        await using var db = context.CreateUnitOfWork();
+        await using var tx = await LockOrderAsync(db, id, token);
+        var order = await db.Orders.SingleAsync(o => o.Id == id, token);
+        await LockListingAsync(db, order.ListingId, token);
+        order = await db.Orders.SingleAsync(o => o.Id == id, token);
+        var payment = await db.Payments.SingleAsync(p => p.OrderId == id, token);
+        if (payment.Status == PaymentStatus.Confirmed || payment.Status == PaymentStatus.Failed) return payment;
+        if (state is ProviderOperationStatus.Unknown or ProviderOperationStatus.Pending)
+        {
+            payment.Status = PaymentStatus.Unknown;
+            db.PaymentReconciliationAudits.Add(new PaymentReconciliationAudit { PaymentId = payment.Id,
+                AttemptedAtUtc = time.GetUtcNow(), ProviderStatus = state.ToString(), Outcome = "Unresolved",
+                Detail = "Provider has not returned a final result; no replacement charge was submitted." });
+            await SaveAsync(db, tx, token);
+            return payment;
+        }
+        payment.ProviderReference = string.IsNullOrWhiteSpace(reference) ? providerSnapshot?.Reference ?? "" : reference;
+        payment.ProviderAmount = providerSnapshot?.Amount;
+        payment.ProviderCurrency = providerSnapshot?.Currency;
+        if (state == ProviderOperationStatus.Confirmed)
+        {
+            var providerMatchesIntent = (providerSnapshot?.OrderId is null || providerSnapshot.OrderId == order.Id) &&
+                (providerSnapshot?.Amount is null || providerSnapshot.Amount == payment.Amount) &&
+                (providerSnapshot?.Currency is null || providerSnapshot.Currency == payment.Currency);
+            var listing = await AvailableListingAsync(db, order.ListingId, order.BuyerId, token);
+            var valid = providerMatchesIntent && order.Status == OrderStatus.Created && time.GetUtcNow() < order.ExpiresAtUtc &&
+                listing is not null && listing.Price == order.Total && listing.Currency == order.Currency && listing.SellerId == order.SellerId;
+            if (valid)
+            {
+                payment.Status = PaymentStatus.Confirmed;
+                order.ConfirmPayment();
+                listing!.MarkSold();
+                await OpenOrders.CloseAsync(db, order.ListingId, time.GetUtcNow(), token, order.Id);
+            }
+            else
+            {
+                payment.Status = PaymentStatus.NeedsReview;
+                if (order.Status == OrderStatus.Created)
+                    order.CloseUnpaid(time.GetUtcNow() >= order.ExpiresAtUtc ? OrderStatus.Expired : OrderStatus.Invalidated);
+            }
+            db.FinancialEvents.Add(new FinancialEvent { OrderId = order.Id, PaymentId = payment.Id,
+                OccurredAtUtc = time.GetUtcNow(), EventType = FinancialEvent.PaymentConfirmed,
+                Amount = providerSnapshot?.Amount ?? payment.Amount, Currency = providerSnapshot?.Currency ?? payment.Currency });
+        }
+        else payment.Status = PaymentStatus.Failed;
+        db.PaymentReconciliationAudits.Add(new PaymentReconciliationAudit { PaymentId = payment.Id,
+            AttemptedAtUtc = time.GetUtcNow(), ProviderStatus = state.ToString(), Outcome = payment.Status.ToString(),
+                Detail = payment.Status == PaymentStatus.NeedsReview
+                ? (providerSnapshot is not null && ((providerSnapshot.Amount.HasValue && providerSnapshot.Amount != payment.Amount) ||
+                    (!string.IsNullOrWhiteSpace(providerSnapshot.Currency) && providerSnapshot.Currency != payment.Currency) ||
+                    (providerSnapshot.OrderId.HasValue && providerSnapshot.OrderId != order.Id))
+                    ? "Provider amount, currency or order reference did not match the durable intent. Manual review is required."
+                    : "Provider confirmed the charge after order eligibility changed. Manual refund or fulfillment review is required.")
+                : "Provider state reconciled and persisted." });
+        await SaveAsync(db, tx, token);
         return payment;
     }
 
@@ -156,6 +281,9 @@ public sealed class MarketplaceService(MimukDbContext context, IActorContext act
         await using var db = context.CreateUnitOfWork();
         await using var transaction = await LockOrderAsync(db, orderId, token);
         var order = await LockedPurchaseAsync(db, orderId, buyerId, token);
+        if (await db.Payments.AnyAsync(p => p.OrderId == orderId &&
+            (p.Status == PaymentStatus.Pending || p.Status == PaymentStatus.Unknown), token))
+            throw new DomainRuleException("Payment outcome is still being verified. This order cannot be cancelled yet.");
         if (order.Status == OrderStatus.Created && time.GetUtcNow() >= order.ExpiresAtUtc)
         {
             order.CloseUnpaid(OrderStatus.Expired);
@@ -285,7 +413,8 @@ public sealed class MarketplaceService(MimukDbContext context, IActorContext act
         var now = time.GetUtcNow();
         var due = db.Orders.Where(x => x.BuyerId == buyerId && x.Id == id &&
             x.Status == OrderStatus.Created && x.ExpiresAtUtc <= now &&
-            (x.PaymentStatus == PaymentStatus.Pending || x.PaymentStatus == PaymentStatus.Failed));
+            (x.PaymentStatus == PaymentStatus.Pending || x.PaymentStatus == PaymentStatus.Failed) &&
+            !db.Payments.Any(p => p.OrderId == x.Id && (p.Status == PaymentStatus.Pending || p.Status == PaymentStatus.Unknown)));
         if (db.Database.IsNpgsql())
             await due.ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, OrderStatus.Expired), token);
         else

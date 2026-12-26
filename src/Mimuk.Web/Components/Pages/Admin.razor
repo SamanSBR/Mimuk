@@ -1,4 +1,5 @@
 @page "/admin"
+@using Mimuk.Web.Modules.Payments
 @attribute [Authorize(Roles = "Administrator")]
 @inject CmsService Cms
 @inject CatalogService Catalog
@@ -70,6 +71,21 @@
             else { <div class="table-wrap"><table class="admin-table"><thead><tr><th>Listing</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th></tr></thead><tbody>@foreach (var order in recentOrders) { <tr><td data-label="Listing">@order.Listing?.Title</td><td data-label="Order">@Label(order.Status)</td><td data-label="Payment">@PaymentLabel(order)</td><td data-label="Delivery">@Label(order.DeliveryStatus)</td><td data-label="Total">@order.Total.ToString("N2") @order.Currency</td></tr> }</tbody></table></div> }
         </section>
 
+        <section class="admin-card admin-section" id="financial-operations">
+            <div class="section-heading"><div><h2>Financial operations</h2><p>Unresolved provider results stay blocked from competing purchase processing until they can be checked.</p></div><button class="button primary" disabled="@reconciling" @onclick="ReconcilePaymentsAsync">@(reconciling ? "Checking…" : "Reconcile pending operations")</button></div>
+            @if (reconciliationMessage is not null) { <p role="status">@reconciliationMessage</p> }
+            @if (openPayments.Count == 0) { <p class="product-meta">No unresolved payment operations.</p> }
+            else
+            {
+                <div class="table-wrap"><table class="admin-table"><thead><tr><th>Order</th><th>Provider state</th><th>Amount</th><th>Attempts</th><th>Last attempt (UTC)</th><th>Audit entries</th></tr></thead><tbody>
+                @foreach (var payment in openPayments)
+                {
+                    <tr><td data-label="Order"><a class="text-link" href="/account/orders/@payment.OrderId">@(payment.Order?.Listing?.Title ?? payment.OrderId.ToString("N")[..8])</a></td><td data-label="Provider state">@payment.Status</td><td data-label="Amount"><bdi>@payment.Amount.ToString("N2") @payment.Currency</bdi></td><td data-label="Attempts">@payment.AttemptCount</td><td data-label="Last attempt (UTC)">@(payment.LastAttemptAtUtc?.ToString("u") ?? "Not attempted")</td><td data-label="Audit entries">@paymentAuditCount.GetValueOrDefault(payment.Id)</td></tr>
+                }
+                </tbody></table></div>
+            }
+        </section>
+
         <section class="admin-card admin-section" id="cms">
             <div class="section-heading"><div><h2>Homepage banner</h2><p>Draft, preview, then publish. Changes show on the homepage immediately.</p></div><span class="status-pill">Structured content</span></div>
             <EditForm Model="banner" OnValidSubmit="SaveBannerAsync">
@@ -101,6 +117,10 @@
     private int publishedCount, orderCount, userCount, activeSellerCount;
     private decimal simulatedVolume;
     private string? cmsMessage, cmsError, categoryMessage, categoryError, listingReviewError;
+    private string? reconciliationMessage;
+    private bool reconciling;
+    private List<PaymentRecord> openPayments = [];
+    private readonly Dictionary<Guid, int> paymentAuditCount = [];
     private readonly Dictionary<Guid, string> rejectionReasons = [];
 
     protected override async Task OnInitializedAsync()
@@ -115,6 +135,35 @@
         userCount = await Db.Users.CountAsync();
         activeSellerCount = await Db.Sellers.CountAsync(x => x.Status == SellerStatus.Approved);
         simulatedVolume = await Db.Payments.Where(x => x.Status == PaymentStatus.Confirmed).SumAsync(x => (decimal?)x.Amount) ?? 0;
+        await RefreshFinancialOperationsAsync();
+    }
+
+    private async Task RefreshFinancialOperationsAsync()
+    {
+        openPayments = await Db.Payments.AsNoTracking().Include(x => x.Order).ThenInclude(x => x!.Listing)
+            .Where(x => x.Status == PaymentStatus.Pending || x.Status == PaymentStatus.Unknown || x.Status == PaymentStatus.NeedsReview)
+            .OrderBy(x => x.CreatedAtUtc).ToListAsync();
+        paymentAuditCount.Clear();
+        foreach (var group in await Db.PaymentReconciliationAudits.AsNoTracking().Where(a => openPayments.Select(p => p.Id).Contains(a.PaymentId))
+                     .GroupBy(a => a.PaymentId).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync())
+            paymentAuditCount[group.Id] = group.Count;
+    }
+
+    private async Task ReconcilePaymentsAsync()
+    {
+        if (reconciling) return;
+        reconciling = true;
+        try
+        {
+            var count = await Marketplace.ReconcilePaymentsAsync();
+            reconciliationMessage = $"Checked provider state. {count} operation(s) recovered; unresolved cases remain queued for review.";
+            await RefreshFinancialOperationsAsync();
+        }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or IOException)
+        {
+            reconciliationMessage = ex.Message;
+        }
+        finally { reconciling = false; }
     }
 
     private async Task CreateCategoryAsync()

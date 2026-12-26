@@ -134,7 +134,7 @@ public sealed class ApplicationWorkflowTests
     }
 
     [Fact]
-    public async Task Failed_payment_can_be_retried_without_duplicate_financial_events()
+    public async Task Explicit_payment_rejection_is_persisted_without_replaying_the_provider_operation()
     {
         await using var db = CreateDb();
         var buyerId = Guid.NewGuid();
@@ -155,10 +155,10 @@ public sealed class ApplicationWorkflowTests
         var second = await service.PayAsync(order.Id, "retryable-payment-key-2");
 
         Assert.Equal(PaymentStatus.Failed, first.Status);
-        Assert.Equal(PaymentStatus.Confirmed, second.Status);
-        Assert.Equal(2, await db.Payments.CountAsync());
-        Assert.Single(await db.FinancialEvents.ToListAsync());
-        Assert.Equal(ListingStatus.Sold, (await db.Listings.AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(PaymentStatus.Failed, second.Status);
+        Assert.Single(await db.Payments.ToListAsync());
+        Assert.Empty(await db.FinancialEvents.ToListAsync());
+        Assert.Equal(ListingStatus.Published, (await db.Listings.AsNoTracking().SingleAsync()).Status);
     }
 
     [Fact]

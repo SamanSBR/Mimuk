@@ -5,7 +5,7 @@ public enum SellingMethod { FixedPrice, Auction, NegotiatedOffer }
 // as a legacy value; new seller actions use Archived.
 public enum ListingStatus { Draft, PendingReview, Published, Rejected, Unpublished, Sold, Reserved, Archived }
 public enum OrderStatus { Created, AwaitingDelivery, Delivered, Completed, Cancelled, Expired, Invalidated }
-public enum PaymentStatus { Pending, Confirmed, Failed, Refunded }
+public enum PaymentStatus { Pending, Confirmed, Failed, Refunded, Unknown, NeedsReview }
 public enum DeliveryStatus { NotStarted, AwaitingSeller, InTransit, Delivered, Accepted }
 public enum DisputeStatus { None, Open, ResolvedForBuyer, ResolvedForSeller }
 public enum SellerPayoutStatus { NotEligible, Eligible, Held, Settled }

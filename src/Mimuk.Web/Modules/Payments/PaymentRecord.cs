@@ -9,11 +9,26 @@ public sealed class PaymentRecord
     public Guid OrderId { get; set; }
     public MarketplaceOrder? Order { get; set; }
     public string IdempotencyKey { get; set; } = "";
+    public string ProviderIdempotencyKey { get; set; } = "";
     public string ProviderReference { get; set; } = "";
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "EUR";
+    public decimal? ProviderAmount { get; set; }
+    public string? ProviderCurrency { get; set; }
     public PaymentStatus Status { get; set; } = PaymentStatus.Pending;
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? LastAttemptAtUtc { get; set; }
+    public int AttemptCount { get; set; }
+}
+
+public sealed class PaymentReconciliationAudit
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PaymentId { get; set; }
+    public DateTimeOffset AttemptedAtUtc { get; set; }
+    public string ProviderStatus { get; set; } = "Unknown";
+    public string Outcome { get; set; } = "Pending";
+    public string Detail { get; set; } = "";
 }
 
 public sealed class FinancialEvent
