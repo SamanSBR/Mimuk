@@ -158,7 +158,7 @@ public sealed class ApplicationWorkflowTests
         Assert.Equal(PaymentStatus.Confirmed, second.Status);
         Assert.Equal(2, await db.Payments.CountAsync());
         Assert.Single(await db.FinancialEvents.ToListAsync());
-        Assert.Equal(ListingStatus.Sold, (await db.Listings.SingleAsync()).Status);
+        Assert.Equal(ListingStatus.Sold, (await db.Listings.AsNoTracking().SingleAsync()).Status);
     }
 
     [Fact]

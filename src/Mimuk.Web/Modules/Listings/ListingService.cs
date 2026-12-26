@@ -1,3 +1,4 @@
+using Mimuk.Web.Modules.Orders;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Mimuk.Web.Infrastructure;
@@ -6,7 +7,7 @@ using Mimuk.Web.Modules.Sellers;
 
 namespace Mimuk.Web.Modules.Listings;
 
-public sealed class ListingService(MimukDbContext db, IActorContext actor)
+public sealed class ListingService(MimukDbContext db, IActorContext actor, TimeProvider? clock = null)
 {
     public async Task<Listing> SaveDraftAsync(Listing listing, CancellationToken cancellationToken = default)
     {
@@ -44,6 +45,7 @@ public sealed class ListingService(MimukDbContext db, IActorContext actor)
             throw new DomainRuleException("Choose an active category.");
         listing.UpdateDetails(title, description, condition, price, categoryId);
         if (submit && listing.Status != ListingStatus.PendingReview) listing.SubmitForReview();
+        await OpenOrders.CloseAsync(db, listingId, (clock ?? TimeProvider.System).GetUtcNow(), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
     }
@@ -61,6 +63,7 @@ public sealed class ListingService(MimukDbContext db, IActorContext actor)
             case "sold": listing.MarkSold(); break;
             default: throw new DomainRuleException("Unknown listing action.");
         }
+        await OpenOrders.CloseAsync(db, listingId, (clock ?? TimeProvider.System).GetUtcNow(), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
     }

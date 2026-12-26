@@ -80,7 +80,7 @@ public sealed partial class PostgresTests
         Assert.Equal(1, await db.Payments.AsNoTracking().CountAsync());
         Assert.Equal(ListingStatus.Sold, (await db.Listings.AsNoTracking().SingleAsync(x => x.Id == listing.Id)).Status);
         Assert.Equal(1, await db.Orders.AsNoTracking().CountAsync(x => x.Status == OrderStatus.AwaitingDelivery));
-        Assert.Equal(1, await db.Orders.AsNoTracking().CountAsync(x => x.Status == OrderStatus.Created));
+        Assert.Equal(1, await db.Orders.AsNoTracking().CountAsync(x => x.Status == OrderStatus.Invalidated));
     }
 
     [PostgresFact]
@@ -115,7 +115,7 @@ public sealed partial class PostgresTests
             var actual = await db.Listings.AsNoTracking().SingleAsync(x => x.Id == listing.Id);
             Assert.Contains(actual.Status, new[] { ListingStatus.Sold, action == "reserve" ? ListingStatus.Reserved : ListingStatus.Archived });
             var orderState = await db.Orders.AsNoTracking().SingleAsync(x => x.Id == order.Id);
-            Assert.Equal(actual.Status == ListingStatus.Sold ? OrderStatus.AwaitingDelivery : OrderStatus.Created, orderState.Status);
+            Assert.Equal(actual.Status == ListingStatus.Sold ? OrderStatus.AwaitingDelivery : OrderStatus.Invalidated, orderState.Status);
             Assert.Equal(actual.Status == ListingStatus.Sold ? 1 : 0, await db.Payments.AsNoTracking().CountAsync(x => x.OrderId == order.Id));
         }
     }
@@ -140,11 +140,17 @@ public sealed partial class PostgresTests
 
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE payment_records ADD CONSTRAINT fail_test_payment CHECK (\"Amount\" < 0) NOT VALID");
         var confirmedService = new MarketplaceService(db, new Buyer(buyer.Id), new SimulatedPaymentProvider());
+        var competitor = await confirmedService.CreateOrderAsync(listing.Id);
         await Assert.ThrowsAsync<DbUpdateException>(() => confirmedService.PayAsync(order.Id, "save-fails-payment-key"));
         Assert.Equal(OrderStatus.Created, (await db.Orders.AsNoTracking().SingleAsync(x => x.Id == order.Id)).Status);
         Assert.Equal(ListingStatus.Published, (await db.Listings.AsNoTracking().SingleAsync(x => x.Id == listing.Id)).Status);
         Assert.Empty(await db.Payments.AsNoTracking().ToListAsync());
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE payment_records DROP CONSTRAINT fail_test_payment");
+        Assert.Equal(OrderStatus.Created, (await confirmedService.BuyerOrderAsync(competitor.Id))!.Status);
+        Assert.Empty(await db.FinancialEvents.ToListAsync());
+        await confirmedService.PayAsync(order.Id, "save-fails-payment-key");
+        Assert.Equal(OrderStatus.Invalidated, (await confirmedService.BuyerOrderAsync(competitor.Id))!.Status);
+        Assert.Single(await db.FinancialEvents.ToListAsync());
     }
 
     private static Listing NewListing(SellerProfile? seller = null) => new()

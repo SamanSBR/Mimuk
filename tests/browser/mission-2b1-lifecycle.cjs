@@ -115,6 +115,7 @@ async function main() {
     await publishedCard.getByRole('button', { name: 'Reserve' }).waitFor()
     await visit(buyer, listingRoute)
     await click(buyer, 'Buy securely').click()
+    await click(buyer, 'Confirm simulated payment').click()
     await buyer.getByText(/Payment simulated successfully/).waitFor()
     await visit(seller, '/sell')
     const soldCard = listingCard(seller, reviewedTitle)

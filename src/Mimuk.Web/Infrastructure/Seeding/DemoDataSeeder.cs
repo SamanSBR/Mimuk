@@ -137,7 +137,7 @@ public sealed class DemoDataSeeder(
                 Id = id, SellerId = seller.Id, CategoryId = category.Id, Title = title,
                 Description = $"{condition} condition, checked by the seller and ready for its next home. {parentName} pick, packed with care. Fixed price, one available.", Condition = condition,
                 Price = price, Currency = "EUR", SellingMethod = SellingMethod.FixedPrice,
-                Status = i < 360 ? ListingStatus.Published : listingStatus[(i - 360) % listingStatus.Length],
+                Status = i < 70 ? ListingStatus.Sold : i < 360 ? ListingStatus.Published : listingStatus[(i - 360) % listingStatus.Length],
                 CreatedAtUtc = Epoch.AddDays(20 + i % 330)
             };
         }
@@ -153,7 +153,7 @@ public sealed class DemoDataSeeder(
             if (knownOrderIds.Contains(orderIds[i])) continue;
             var listing = listingData[i % 360];
             var status = i < 70 ? (i % 3 == 0 ? OrderStatus.Completed : i % 3 == 1 ? OrderStatus.Delivered : OrderStatus.AwaitingDelivery)
-                : i < 85 ? OrderStatus.Created : i < 100 ? OrderStatus.Created : OrderStatus.Cancelled;
+                : i < 100 ? OrderStatus.Expired : OrderStatus.Cancelled;
             var paymentStatus = i < 70 ? PaymentStatus.Confirmed : i < 85 ? PaymentStatus.Failed : i < 100 ? PaymentStatus.Pending : PaymentStatus.Pending;
             var order = new MarketplaceOrder
             {
@@ -162,6 +162,7 @@ public sealed class DemoDataSeeder(
                 Status = status, PaymentStatus = paymentStatus,
                 DeliveryStatus = i < 70 ? (status == OrderStatus.Completed ? DeliveryStatus.Accepted : status == OrderStatus.Delivered ? DeliveryStatus.Delivered : DeliveryStatus.AwaitingSeller) : DeliveryStatus.NotStarted,
                 PayoutStatus = status == OrderStatus.Completed ? SellerPayoutStatus.Eligible : SellerPayoutStatus.NotEligible,
+                ExpiresAtUtc = Epoch.AddDays(250 + i % 110).AddMinutes(15),
                 CreatedAtUtc = Epoch.AddDays(250 + i % 110)
             };
             orders.Add(order);

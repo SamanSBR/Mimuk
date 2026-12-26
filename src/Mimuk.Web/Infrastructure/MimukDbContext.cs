@@ -14,6 +14,9 @@ namespace Mimuk.Web.Infrastructure;
 public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
     : IdentityDbContext<ApplicationUser, Microsoft.AspNetCore.Identity.IdentityRole<Guid>, Guid>(options)
 {
+    // Checkout owns its change tracker, including after a failed transaction.
+    internal MimukDbContext CreateUnitOfWork() => new(options);
+
     public DbSet<CatalogCategory> Categories => Set<CatalogCategory>();
     public DbSet<SellerProfile> Sellers => Set<SellerProfile>();
     public DbSet<Listing> Listings => Set<Listing>();

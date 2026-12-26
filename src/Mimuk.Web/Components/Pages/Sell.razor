@@ -33,7 +33,7 @@
         <section class="admin-card seller-orders">
             <div class="section-heading"><div><h2>Seller dashboard</h2><p>Orders placed for your published listings.</p></div><span class="status-pill">@sellerOrders.Count orders</span></div>
             @if (sellerOrders.Count == 0) { <p class="product-meta">Orders will appear here after a buyer checks out.</p> }
-            else { <div class="table-wrap"><table class="admin-table"><thead><tr><th>Listing</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th></tr></thead><tbody>@foreach (var order in sellerOrders) { <tr><td data-label="Listing">@order.Listing?.Title</td><td data-label="Order">@Label(order.Status)</td><td data-label="Payment">@order.PaymentStatus</td><td data-label="Delivery">@Label(order.DeliveryStatus)</td><td data-label="Total">@order.Total.ToString("N2") @order.Currency</td></tr> }</tbody></table></div> }
+            else { <div class="table-wrap"><table class="admin-table"><thead><tr><th>Listing</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th></tr></thead><tbody>@foreach (var order in sellerOrders) { <tr><td data-label="Listing">@order.Listing?.Title</td><td data-label="Order">@Label(order.Status)</td><td data-label="Payment">@PaymentLabel(order)</td><td data-label="Delivery">@Label(order.DeliveryStatus)</td><td data-label="Total">@order.Total.ToString("N2") @order.Currency</td></tr> }</tbody></table></div> }
         </section>
         @foreach (var listing in managedListings)
         {

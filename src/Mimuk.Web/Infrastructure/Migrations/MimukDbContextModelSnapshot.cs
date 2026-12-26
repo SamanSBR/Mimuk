@@ -509,6 +509,9 @@ namespace Mimuk.Web.Infrastructure.Migrations
                     b.Property<int>("DisputeStatus")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("ListingId")
                         .HasColumnType("uuid");
 

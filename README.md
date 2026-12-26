@@ -52,7 +52,7 @@ For future changes, run `dotnet ef migrations add ChangeName --project src/Mimuk
 
 ## Verification
 
-See the [Mission 1C results](docs/mission-1c.md), [browser run instructions](tests/browser/README.md), and [screenshot gallery](output/playwright/mission-1c/index.html).
+See the [Mission 2C order lifecycle and verification](docs/mission-2c.md), [Mission 1C results](docs/mission-1c.md), [browser run instructions](tests/browser/README.md), and [screenshot gallery](output/playwright/mission-1c/index.html).
 
 ## Architecture
 
@@ -60,9 +60,9 @@ See [docs/architecture.md](docs/architecture.md) for module boundaries, decision
 
 ## Existing functionality and limitations
 
-Implemented routes are `/`, `/search`, `/listing/{guid}`, `/sell`, `/admin`, `/account/orders`, and ASP.NET Core Identity account routes under `/Identity/Account/*`. Admin tools for categories, listing and seller reviews, recent orders, and homepage banner editing are sections of `/admin`. Search supports query and category filtering. Checkout creates an order and immediately runs the simulated payment provider.
+Implemented routes are `/`, `/search`, `/listing/{guid}`, `/sell`, `/admin`, `/account/orders`, `/account/orders/{guid}`, and ASP.NET Core Identity account routes under `/Identity/Account/*`. Admin tools for categories, listing and seller reviews, recent orders, and homepage banner editing are sections of `/admin`. Search supports query and category filtering. Checkout opens a buyer-only review page. A buyer can confirm simulated payment or cancel before the UTC deadline. Set `Orders__ExpirationMinutes` to change the 15-minute default for new orders.
 
-There is no cart, address management, customer profile editor, seller public profile, per-order details screen, payment history page, media library, email delivery, dispute handling, shipment tracking, or seller payout integration. Auctions and negotiated offers are modeled as enum values but are not available in the workflow. Production deployment and administrator provisioning remain operator tasks.
+There is no cart, address management, customer profile editor, seller public profile, payment history page, media library, email delivery, dispute handling, shipment tracking, or seller payout integration. Auctions and negotiated offers are modeled as enum values but are not available in the workflow. Production deployment and administrator provisioning remain operator tasks.
 
 Outside Development the host requires an explicit connection string and refuses a database containing the deterministic demo account IDs. Demo seeding also refuses to assign roles to unrelated accounts using demo email addresses.
 

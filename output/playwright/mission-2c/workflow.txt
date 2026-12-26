@@ -1,0 +1,16 @@
+Signed in admin
+Signed in seller
+Signed in buyer
+Created category Studio pottery my4mml36
+Submitted listing, hidden before approval
+Approved, discovered, purchased /listing/58c29b09-2d09-496e-ac50-69cad5146589
+Confirmed once on all three dashboards
+Published banner visible to guest
+Role boundaries, mobile search, theme and direction passed
+Signed out, challenged on /account/orders
+Signed out, challenged on /sell
+Signed out, challenged on /admin
+PASS private details, history, keep and cancel, reload
+PASS 16 responsive order layouts
+PASS countdown expired, reload kept payment unavailable
+PASS competing purchase blocked a stale open tab

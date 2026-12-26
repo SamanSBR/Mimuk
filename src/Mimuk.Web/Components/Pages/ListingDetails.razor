@@ -1,4 +1,5 @@
 @page "/listing/{Id:guid}"
+@inject NavigationManager Navigation
 @inject MarketplaceService Marketplace
 @inject IServiceScopeFactory Scopes
 @inject MimukDbContext Db
@@ -27,14 +28,13 @@
                 <div class="detail-price">@listing.Price.ToString("N2") @listing.Currency</div>
                 <div class="detail-panel">
                     <strong>Sold by @(listing.Seller?.StoreName ?? "Mimuk seller")</strong>
-                    <div class="callout">Your payment is confirmed through Mimuk’s simulated checkout. No real money is processed.</div>
+                    <div class="callout">Review your order before confirming simulated payment. No real money is processed.</div>
                     <AuthorizeView>
                         <Authorized>
-                            <button class="button primary" @onclick="BuyAsync" disabled="@(busy || paid)">@(paid ? "Order placed" : busy ? "Confirming…" : "Buy securely")</button>
+                            <button class="button primary" @onclick="BuyAsync" disabled="@(busy)">@(busy ? "Opening…" : "Buy securely")</button>
                         </Authorized>
                         <NotAuthorized><a class="button primary" href="/Identity/Account/Login?returnUrl=/listing/@Id">Sign in to buy</a></NotAuthorized>
                     </AuthorizeView>
-                    @if (message is not null) { <p class="success-text" role="status">@message</p> }
                     @if (error is not null) { <p class="error-text" role="alert">@error</p> }
                 </div>
             </div>
@@ -57,16 +57,13 @@
     private void TouchEnd(TouchEventArgs e) { if(e.ChangedTouches.Length==0)return;var dx=e.ChangedTouches[0].ClientX-touchX;if(Math.Abs(dx)>45){if(dx<0)Next();else Previous();} }
     private void Previous() => selected = (selected - 1 + images.Count) % images.Count;
     private void Next() => selected = (selected + 1) % images.Count;
-    private bool paid;
     private bool busy;
-    private string? message;
     private string? error;
     protected override async Task OnParametersSetAsync()
     {
         if (listing?.Id == Id) return;
         attemptId = Guid.NewGuid();
-        paid = false;
-        message = error = null;
+        error = null;
         var requested = Id;
         listing = null;
         await using var scope = Scopes.CreateAsyncScope();
@@ -76,18 +73,13 @@
     }
     private async Task BuyAsync()
     {
-        if (busy || paid) return;
+        if (busy) return;
         var attempt = attemptId;
-        busy = true; error = null; message = null;
+        busy = true; error = null;
         try
         {
             var order = await Marketplace.CreateOrderAsync(Id, attempt);
-            var payment = await Marketplace.PayAsync(order.Id, Guid.NewGuid().ToString("N"));
-            if (attempt != attemptId) return;
-            paid = payment.Status == PaymentStatus.Confirmed;
-            message = paid
-                ? "Payment simulated successfully. Your order is now awaiting seller delivery."
-                : "The simulated payment could not be confirmed.";
+            if (attempt == attemptId) Navigation.NavigateTo($"/account/orders/{order.Id}");
         }
         catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException)
         {

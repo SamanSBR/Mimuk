@@ -21,3 +21,20 @@ MIMUK_BROWSER_URL=http://localhost:5297 npm run verify -- --screenshots
 ```
 
 Omit `-- --screenshots` for the workflow alone. The driver uses independent browser contexts, the actual Identity forms and interactive Blazor controls. It checks for page exceptions, console errors other than 404 responses, unexpected routes and measured overflow. Review server logs separately for circuit errors and inspect the gallery for readability and overlapping content.
+
+## Mission 2C
+
+Use the disposable seeded database above. Run the normal verification workflow and
+`node mission-2b1-lifecycle.cjs` with the default lifetime. The lifecycle driver
+replaces its Mission 2B.1 captures, so use a separate output directory to preserve previous evidence.
+
+For the countdown and stale-tab workflow, start the Development host with
+`Orders__ExpirationMinutes=1` and run the following from this directory.
+
+```sh
+MIMUK_BROWSER_URL=http://localhost:5297 node mission-2c-orders.cjs
+```
+
+Allow the one-minute countdown to finish. This test cancels an order, expires another,
+then uses a second account to buy the same listing while the first buyer's page is open.
+It saves measurements and representative screenshots in `output/playwright/mission-2c`.

@@ -5,6 +5,7 @@
 @inject ListingService Listings
 @inject SellerService Sellers
 @inject MimukDbContext Db
+@inject MarketplaceService Marketplace
 
 <PageTitle>Admin studio | Mimuk</PageTitle>
 <div class="page-wrap admin-layout">
@@ -66,7 +67,7 @@
         <section class="admin-card admin-section" id="orders">
             <h2>Recent orders</h2>
             @if (recentOrders.Count == 0) { <p class="product-meta">No orders yet.</p> }
-            else { <div class="table-wrap"><table class="admin-table"><thead><tr><th>Listing</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th></tr></thead><tbody>@foreach (var order in recentOrders) { <tr><td data-label="Listing">@order.Listing?.Title</td><td data-label="Order">@Label(order.Status)</td><td data-label="Payment">@order.PaymentStatus</td><td data-label="Delivery">@Label(order.DeliveryStatus)</td><td data-label="Total">@order.Total.ToString("N2") @order.Currency</td></tr> }</tbody></table></div> }
+            else { <div class="table-wrap"><table class="admin-table"><thead><tr><th>Listing</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th></tr></thead><tbody>@foreach (var order in recentOrders) { <tr><td data-label="Listing">@order.Listing?.Title</td><td data-label="Order">@Label(order.Status)</td><td data-label="Payment">@PaymentLabel(order)</td><td data-label="Delivery">@Label(order.DeliveryStatus)</td><td data-label="Total">@order.Total.ToString("N2") @order.Currency</td></tr> }</tbody></table></div> }
         </section>
 
         <section class="admin-card admin-section" id="cms">
@@ -108,7 +109,7 @@
         pendingListings = await Db.Listings.AsNoTracking().Include(x => x.Seller).Where(x => x.Status == ListingStatus.PendingReview).OrderBy(x => x.CreatedAtUtc).ToListAsync();
         foreach (var listing in pendingListings) rejectionReasons[listing.Id] = "";
         pendingSellers = await Sellers.PendingAsync();
-        recentOrders = await Db.Orders.AsNoTracking().Include(x => x.Listing).OrderByDescending(x => x.CreatedAtUtc).Take(20).ToListAsync();
+        recentOrders = await Marketplace.AdminOrdersAsync(limit: 20);
         publishedCount = await Db.Listings.CountAsync(x => x.Status == ListingStatus.Published);
         orderCount = await Db.Orders.CountAsync();
         userCount = await Db.Users.CountAsync();

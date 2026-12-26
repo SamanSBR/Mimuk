@@ -33,6 +33,10 @@ builder.Services.AddAuthorization();
 builder.Services.AddScoped<IActorContext, BlazorActorContext>();
 builder.Services.AddScoped<ListingService>();
 builder.Services.AddScoped<MarketplaceService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddOptions<OrderOptions>().BindConfiguration("Orders")
+    .Validate(o => o.ExpirationMinutes is > 0 and <= 525600, "Order lifetime must be between one minute and one year.")
+    .ValidateOnStart();
 builder.Services.AddScoped<CmsService>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<SellerService>();
