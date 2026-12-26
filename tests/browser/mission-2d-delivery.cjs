@@ -49,7 +49,7 @@ module.exports = async function delivery({ buyer, seller, title, visit, button }
     await filter.selectOption('AwaitingDelivery')
     await button(row, 'Record delivery').click()
     await button(row, 'Confirm delivery').waitFor()
-  }, seller.locator('.seller-orders'))
+  }, seller.locator('.seller-orders').first())
   await button(row, 'Confirm delivery').click()
   await seller.getByText(/Delivery recorded\. Only/).waitFor()
   await filter.selectOption('Delivered')
@@ -86,7 +86,7 @@ module.exports = async function delivery({ buyer, seller, title, visit, button }
   await layouts(seller, 'completed', '/sell', async () => {
     await filter.selectOption('Completed')
     await row.getByText(/Eligible for payout/).waitFor()
-  }, seller.locator('.seller-orders'))
+  }, seller.locator('.seller-orders').first())
   await fs.writeFile(path.join(output, 'matrix.json'), JSON.stringify(matrix, null, 2) + '\n')
   assert.equal(matrix.length, 64)
   assert.deepEqual(matrix.filter(x => x.overflow), [])

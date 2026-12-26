@@ -1,0 +1,111 @@
+combined
+PASS draft, private preview, moderation feedback, resubmission, photo and shop picture
+PASS saved filters, fresh logins, favorite, profile, message and live notification
+PASS delivery, verified review, unavailable favorite, removal and read controls
+PASS 96 layouts, no page exceptions {
+  listing: '/listing/b2712523-da0a-4ce7-b872-6a6221fcceac',
+  order: '/account/orders/42e6f243-c24c-4062-9557-0286fc98ef82',
+  shop: '/seller/9bc9a083-f1a3-b471-3b9b-d3904eed73f2'
+}
+
+links
+Signed in admin
+Signed in seller
+Signed in buyer
+Created category Studio pottery my4vgt83
+Submitted listing, hidden before approval
+Approved, discovered, purchased /listing/e8e3a585-73a0-4009-b492-b4da773e375f
+Confirmed once on all three dashboards
+PASS buyer opened dispute; acceptance is blocked
+PASS seller response is recorded; delivery remains blocked
+PASS dispute and response notifications open the correct seller and buyer records
+PASS administrator financial operations distinguish pending and failed outcomes and show saved history controls
+PASS administrator confirmed refund; dispute history retained
+PASS buyer and seller history show refund; payout stays ineligible
+PASS 48 dispute and refund responsive layouts across roles, LTR/RTL, light/dark
+Published banner visible to guest
+Role boundaries, mobile search, theme and direction passed
+Signed out, challenged on /account/orders
+Signed out, challenged on /sell
+Signed out, challenged on /admin
+
+lifecycle
+PASS browser lifecycle; 64 responsive captures; evidence /tmp/mim-browser/output/playwright/mission-2b1
+
+expiry
+PASS private details, history, keep and cancel, reload
+PASS 16 responsive order layouts
+PASS countdown expired, reload kept payment unavailable
+PASS competing purchase blocked a stale open tab
+
+delivery
+Signed in admin
+Signed in seller
+Signed in buyer
+Created category Studio pottery my4vetvv
+Submitted listing, hidden before approval
+Approved, discovered, purchased /listing/48a44ac7-3505-479b-9dad-9fb0219725a2
+Confirmed once on all three dashboards
+Delivery order /account/orders/f0268764-9f85-4f57-b97c-463b740ee5bf
+PASS delivery confirmation, awaiting acceptance, ineligible
+PASS explicit acceptance, completed history on both accounts, eligibility only
+PASS 64 delivery, acceptance and completed order layouts
+Published banner visible to guest
+Role boundaries, mobile search, theme and direction passed
+Signed out, challenged on /account/orders
+Signed out, challenged on /sell
+Signed out, challenged on /admin
+
+media1
+Signed in seller
+Signed in admin
+Signed in buyer
+Pending /media/6000ffc7-9f69-476e-9ea7-4bf8bf77bc28/ [ 404, 404, 404, 404 ]
+Approved /media/6000ffc7-9f69-476e-9ea7-4bf8bf77bc28/ [ 200, 200, 200, 200 ]
+Replacement pending, original /media/6000ffc7-9f69-476e-9ea7-4bf8bf77bc28/ [ 200, 200, 200, 200 ]
+Replacement rejected, original /media/6000ffc7-9f69-476e-9ea7-4bf8bf77bc28/ [ 200, 200, 200, 200 ]
+Removed /media/6000ffc7-9f69-476e-9ea7-4bf8bf77bc28/ [ 404, 404, 404, 404 ]
+
+media
+ACCEPTANCE_LISTING Five objects my4vf83u
+PASS five uploads with one failure, retry after refresh, exactly five associations, order and cover persistence
+PASS admin approvals and buyer gallery, fullscreen, zoom, keyboard
+PASS non-owner private preview denied
+PASS five-image upload, moderation, buyer gallery, private preview denial
+PASS no browser page exceptions
+
+media-matrix
+PASS 48 focused viewport states: 3 screens × 4 widths × 2 directions × 2 themes
+
+media-replace
+PASS replacement rejection preserves current public image
+PASS replacement approval updates public gallery
+
+3afinal
+PASS draft, live inbox, refresh persistence, cross-tab read and receipt b3100000-0000-0000-0000-000000000001
+PASS seller reply, unauthorized route, two buyers, filters and search
+WebSocket connections before and after 2 3
+PASS interrupted websocket, automatic recovery and single delivery
+PASS 28 screenshots, long English and Persian, mixed directions, escaped HTML
+PASS reduced viewport, older page anchor, no jump for incoming message
+PASS report, block, unblock
+
+3bfinal
+PASS viewport 360 ltr light
+PASS viewport 360 ltr dark
+PASS viewport 360 rtl light
+PASS viewport 360 rtl dark
+PASS viewport 390 ltr light
+PASS viewport 390 ltr dark
+PASS viewport 390 rtl light
+PASS viewport 390 rtl dark
+PASS viewport 768 ltr light
+PASS viewport 768 ltr dark
+PASS viewport 768 rtl light
+PASS viewport 768 rtl dark
+PASS viewport 1440 ltr light
+PASS viewport 1440 ltr dark
+PASS viewport 1440 rtl light
+PASS viewport 1440 rtl dark
+PASS combined filters, sorting, pagination, history, scroll and sent message
+PASS suggestions, stale request cancellation, keyboard selection, recent searches, private data and empty results

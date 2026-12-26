@@ -56,8 +56,9 @@ async function exercise({ admin, seller, buyer, guest }) {
   await seller.locator('#listing-category').selectOption({ label: category })
   await seller.locator('#listing-condition').fill('New')
   await seller.locator('#listing-price').fill('42.75')
+  await button(seller, 'Preview listing').click()
   await button(seller, 'Submit for approval').click()
-  await seller.getByText(/Listing saved\. Add photos/).waitFor()
+  await seller.getByText(/Listing submitted for review/).waitFor()
   await visit(guest, '/search?q=' + token)
   await visible(guest, 'No matching listings')
   console.log('Submitted listing, hidden before approval')
@@ -107,7 +108,7 @@ async function exercise({ admin, seller, buyer, guest }) {
   await visit(seller, '/account/orders')
   assert.equal(await seller.getByText(title).count(), 0)
   await visit(buyer, '/sell')
-  await visible(buyer, 'Start your shop')
+  await visible(buyer, await buyer.locator('html').getAttribute('dir') === 'rtl' ? 'ساخت فروشگاه' : 'Start your shop')
   assert.equal(await buyer.locator('#listing-title').count(), 0)
   await visit(guest, listing)
   await visible(guest, 'This listing is not available')
@@ -132,7 +133,7 @@ async function exercise({ admin, seller, buyer, guest }) {
 
 async function logout(page, route) {
   await visit(page, route)
-  await button(page, 'Sign out').click()
+  await button(page, await page.locator('html').getAttribute('dir') === 'rtl' ? 'خروج' : 'Sign out').click()
   await page.waitForURL(baseURL + '/')
   await ready(page)
   await visit(page, route)

@@ -52,6 +52,8 @@ For future changes, run `dotnet ef migrations add ChangeName --project src/Mimuk
 
 ## Verification
 
+See [Mission 3C–3F](docs/mission-3cf.md) for saved items, public shops and reviews, listing previews, notifications, migration requirements and browser evidence.
+
 See [Mission 3A listing conversations](docs/mission-3a.md) for messaging policies, migration notes, and browser evidence.
 
 See [Mission 2D delivery and settlement integrity](docs/mission-2d.md), the [Mission 2C order lifecycle and verification](docs/mission-2c.md), [Mission 1C results](docs/mission-1c.md), [browser run instructions](tests/browser/README.md), and [screenshot gallery](output/playwright/mission-1c/index.html).
@@ -68,7 +70,7 @@ After simulated payment the seller can record delivery on `/sell`. The buyer con
 
 Buyers can dispute paid orders awaiting delivery or acceptance. Sellers can respond and administrators can dismiss a dispute or approve a full simulated refund. Refunds use the durable payment-operation and reconciliation boundary; an order is marked refunded only after provider confirmation. Refunds preserve the original payment and block payout eligibility. See [Mission 2E recovery notes](docs/mission-2e-recovery.md).
 
-There is no cart, address management, customer profile editor, seller public profile, payment history page, media library, email delivery, shipment tracking, or seller payout integration. Auctions and negotiated offers are modeled as enum values but are not available in the workflow. Production deployment and administrator provisioning remain operator tasks.
+There is no cart, address management, customer profile editor, payment history page, media library, email delivery, shipment tracking, or seller payout integration. Auctions and negotiated offers are modeled as enum values but are not available in the workflow. Production deployment and administrator provisioning remain operator tasks.
 
 Outside Development the host requires an explicit connection string and refuses a database containing the deterministic demo account IDs. Demo seeding also refuses to assign roles to unrelated accounts using demo email addresses.
 

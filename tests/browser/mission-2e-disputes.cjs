@@ -18,7 +18,9 @@ module.exports = async function disputes({ admin, buyer, seller, title, visit, b
   assert.equal(await button(buyer, 'Accept delivery').count(), 0)
   console.log('PASS buyer opened dispute; acceptance is blocked')
 
-  await visit(seller, '/sell')
+  await visit(seller, '/account/notifications')
+  await seller.locator('.notice a').filter({ hasText:'Dispute opened' }).first().click()
+  await seller.waitForURL('**/sell?order='+orderId)
   const sellerCase = seller.locator('[aria-labelledby="seller-disputes-title"] article').filter({ hasText:title })
   await sellerCase.waitFor()
   assert.equal(await button(sellerCase, 'Record delivery').count(), 0)
@@ -27,6 +29,11 @@ module.exports = async function disputes({ admin, buyer, seller, title, visit, b
   await seller.getByText('Your response was recorded for administrator review.', { exact:true }).waitFor()
   console.log('PASS seller response is recorded; delivery remains blocked')
 
+  await visit(buyer, '/account/notifications')
+  await buyer.locator('.notice a').filter({ hasText:'Seller replied to dispute' }).first().click()
+  await buyer.waitForURL('**'+details)
+  await buyer.getByText(/I will check the delivery/).waitFor()
+  console.log('PASS dispute and response notifications open the correct seller and buyer records')
   await visit(admin, '/admin')
   const financial = admin.locator('#financial-operations')
   const pendingOperation = financial.locator('tbody tr').filter({ hasText:'No persisted provider idempotency key; manual review required' }).filter({ hasText:/Pending/ }).first()
