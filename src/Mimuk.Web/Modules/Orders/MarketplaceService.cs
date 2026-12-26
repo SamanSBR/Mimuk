@@ -4,6 +4,7 @@ using Mimuk.Web.Infrastructure;
 using Mimuk.Web.Modules.Listings;
 using Mimuk.Web.Modules.Marketplace;
 using Mimuk.Web.Modules.Payments;
+using Mimuk.Web.Modules.Media;
 
 namespace Mimuk.Web.Modules.Orders;
 

@@ -1,0 +1,58 @@
+@page "/admin/media"
+@attribute [Authorize(Roles = "Administrator")]
+@inject MimukDbContext Db
+@inject MediaService Media
+
+<PageTitle>Media studio | Mimuk</PageTitle>
+<div class="page-wrap">
+  <div class="section-heading"><h1 class="page-title">Media studio</h1><a href="/admin">← Admin studio</a></div>
+  <p>@total assets · @bytes.ToString("N0") bytes stored</p>
+  <input class="form-control" @bind="query" @bind:event="oninput" placeholder="Search owner or listing" aria-label="Search media" />
+  <select class="form-control" @bind="status"><option value="">All states</option><option>Pending</option><option>Approved</option><option>Rejected</option><option>Removed</option></select>
+  <button class="button secondary" @onclick="LoadAsync">Filter</button>
+  <div class="media-grid">
+    @foreach (var asset in assets)
+    {
+      <article class="admin-card">
+        @if (asset.Status == MediaStatus.Approved) { <img src="/media/@asset.Id/card" alt="Media preview" width="240" height="180" /> }
+        else { <span class="status-pill">Private preview</span> }
+        <p><strong>@asset.Status</strong> · @asset.Width × @asset.Height · @asset.ByteCount.ToString("N0") bytes</p>
+        <p>Owner @asset.OwnerId · @asset.CreatedAtUtc.ToString("d")</p>
+        @foreach (var link in asset.Listings) { <p>Listing @link.ListingId</p> }
+        @if (asset.Status == MediaStatus.Pending)
+        {
+          <button class="button primary small" @onclick="() => Review(asset.Id, true)">Approve</button>
+          <input @bind="rejection" placeholder="Rejection reason" aria-label="Rejection reason" />
+          <button class="button secondary small" @onclick="() => Review(asset.Id, false)">Reject</button>
+        }
+      </article>
+    }
+  </div>
+  @if (page > 0) { <button class="button secondary" @onclick="Previous">Previous</button> }
+  @if ((page + 1) * 24 < total) { <button class="button secondary" @onclick="Next">Next</button> }
+  @if (error is not null) { <p role="alert" class="error-text">@error</p> }
+</div>
+@code {
+  private List<MediaAsset> assets = [];
+  private string query = "", status = "", rejection = "";
+  private string? error;
+  private int page, total;
+  private long bytes;
+  protected override async Task OnInitializedAsync() => await LoadAsync();
+  private async Task LoadAsync()
+  {
+    var result = Db.MediaAssets.AsNoTracking().Include(x => x.Listings).AsQueryable();
+    if (Enum.TryParse<MediaStatus>(status, out var filter)) result = result.Where(x => x.Status == filter);
+    if (!string.IsNullOrWhiteSpace(query)) result = result.Where(x => x.OwnerId.ToString().Contains(query));
+    total = await result.CountAsync();
+    bytes = await Db.MediaAssets.SumAsync(x => (long?)x.ByteCount) ?? 0;
+    assets = await result.OrderByDescending(x => x.CreatedAtUtc).Skip(page * 24).Take(24).ToListAsync();
+  }
+  private async Task Review(Guid id, bool approve)
+  {
+    try { await Media.ModerateAsync(id, approve, rejection); error = null; await LoadAsync(); }
+    catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException) { error = ex.Message; }
+  }
+  private async Task Previous() { page--; await LoadAsync(); }
+  private async Task Next() { page++; await LoadAsync(); }
+}

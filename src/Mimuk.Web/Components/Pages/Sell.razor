@@ -5,6 +5,7 @@
 @inject MimukDbContext Db
 @inject IActorContext Actor
 @inject MarketplaceService Marketplace
+@inject MediaService Media
 
 <PageTitle>Sell on Mimuk</PageTitle>
 <div class="page-wrap">
@@ -43,6 +44,10 @@
             <label for="listing-condition">Condition</label><InputText id="listing-condition" class="form-control" @bind-Value="draft.Condition" />
             <label for="listing-price">Price (EUR)</label><InputNumber id="listing-price" class="form-control" @bind-Value="draft.Price" />
             <ValidationSummary />
+            <label for="listing-images">Product photos</label><InputFile id="listing-images" OnChange="SelectImages" multiple accept="image/jpeg,image/png,image/webp" capture="environment" />
+            <p class="product-meta">Up to 10 photos, 10 MB each. Upload begins when you submit.</p>
+            @foreach (var image in selectedImages) { <span class="status-pill">@image.Name</span> }
+            @if (uploading) { <p role="status">Uploading @uploadProgress of @selectedImages.Count photos…</p> }
             <div class="callout">Auctions and negotiated offers are planned for a later phase. Mimuk currently supports fixed-price listings.</div>
             <div class="form-actions"><button class="button primary" type="submit">Submit for approval</button></div>
             @if (message is not null) { <p class="success-text" role="status">@message</p> }
@@ -53,6 +58,10 @@
 
 @code {
     private SellerProfile? seller;
+    private List<IBrowserFile> selectedImages = [];
+    private bool uploading;
+    private int uploadProgress;
+    private void SelectImages(InputFileChangeEventArgs e) => selectedImages = e.GetMultipleFiles(10).ToList();
     private List<CatalogCategory> categories = [];
     private List<MarketplaceOrder> sellerOrders = [];
     private SellerApplication application = new();
@@ -77,11 +86,19 @@
     {
         try
         {
-            await Listings.SubmitAsync(new Listing { CategoryId = draft.CategoryId, Title = draft.Title, Description = draft.Description, Condition = draft.Condition, Price = draft.Price, Currency = "EUR" });
+            var listing = await Listings.SubmitAsync(new Listing { CategoryId = draft.CategoryId, Title = draft.Title, Description = draft.Description, Condition = draft.Condition, Price = draft.Price, Currency = "EUR" });
+            uploading = true; uploadProgress = 0;
+            foreach (var file in selectedImages)
+            {
+                await using var stream = file.OpenReadStream(MediaProcessor.MaxBytes);
+                await Media.UploadAsync(listing.Id, stream, file.Size);
+                uploadProgress++;
+            }
+            selectedImages = []; uploading = false;
             message = "Your listing is waiting for administrator approval.";
             draft = new ListingDraft();
         }
-        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException) { error = ex.Message; }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or InvalidDataException or IOException) { error = ex.Message; uploading = false; }
     }
 
     private sealed class SellerApplication

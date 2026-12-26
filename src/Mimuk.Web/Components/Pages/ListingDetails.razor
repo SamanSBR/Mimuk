@@ -1,6 +1,7 @@
 @page "/listing/{Id:guid}"
 @inject MarketplaceService Marketplace
 @inject IServiceScopeFactory Scopes
+@inject MimukDbContext Db
 
 <PageTitle>@(listing?.Title ?? "Listing") | Mimuk</PageTitle>
 <div class="page-wrap">
@@ -11,7 +12,13 @@
     else
     {
         <article class="listing-detail">
-            <div class="detail-image" role="img" aria-label="Product image unavailable"><span aria-hidden="true">◉</span><small>Seller photography coming soon</small></div>
+            <div class="detail-gallery">
+              <div class="detail-image" role="img" aria-label="Product image">
+                @if (images.Count > 0) { <img src="/media/@images[selected]/detail" alt="@listing.Title" width="1200" height="900" @onclick="() => fullscreen = true" /> }
+                else { <span aria-hidden="true">◉</span><small>Seller photography coming soon</small> }
+              </div>
+              @if (images.Count > 1) { <div class="gallery-controls"><button @onclick="Previous" aria-label="Previous image">←</button><span>@(selected + 1) / @images.Count</span><button @onclick="Next" aria-label="Next image">→</button></div><div class="gallery-thumbs">@for (var index = 0; index < images.Count; index++) { var i = index; <button @onclick="() => selected = i" aria-label="Show image @(i + 1)"><img src="/media/@images[i]/thumb" alt="" width="80" height="80" /></button> }</div> }
+            </div>
             <div class="detail-copy">
                 <span class="eyebrow">Fixed price · @listing.Condition</span>
                 <h1>@listing.Title</h1>
@@ -31,6 +38,7 @@
                 </div>
             </div>
         </article>
+    @if (fullscreen && images.Count > 0) { <div class="gallery-fullscreen" role="dialog" aria-modal="true" aria-label="Product images"><button @onclick="() => fullscreen = false" aria-label="Close gallery">×</button><img src="/media/@images[selected]/large" alt="@listing.Title" /><div class="gallery-controls"><button @onclick="Previous">←</button><span>@(selected + 1) / @images.Count</span><button @onclick="Next">→</button></div></div> }
     }
 </div>
 
@@ -38,6 +46,11 @@
     [Parameter] public Guid Id { get; set; }
     private Listing? listing;
     private Guid attemptId;
+    private List<Guid> images = [];
+    private int selected;
+    private bool fullscreen;
+    private void Previous() => selected = (selected - 1 + images.Count) % images.Count;
+    private void Next() => selected = (selected + 1) % images.Count;
     private bool paid;
     private bool busy;
     private string? message;
@@ -53,6 +66,7 @@
         await using var scope = Scopes.CreateAsyncScope();
         var result = await scope.ServiceProvider.GetRequiredService<MarketplaceService>().GetListingAsync(requested);
         if (requested == Id) listing = result;
+        images = await Db.ListingMedia.AsNoTracking().Where(x => x.ListingId == requested && x.Asset.Status == Mimuk.Web.Modules.Media.MediaStatus.Approved).OrderBy(x => x.Position).Select(x => x.AssetId).ToListAsync();
     }
     private async Task BuyAsync()
     {

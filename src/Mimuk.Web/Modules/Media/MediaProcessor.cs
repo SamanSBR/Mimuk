@@ -1,8 +1,4 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.Formats.Webp;
-using SixLabors.ImageSharp.Processing;
+using System.Diagnostics;
 
 namespace Mimuk.Web.Modules.Media;
 
@@ -14,30 +10,40 @@ public sealed class MediaProcessor
     public async Task<(int Width, int Height, Dictionary<string, byte[]> Variants)> ProcessAsync(Stream input, long length, CancellationToken cancellationToken)
     {
         if (length is < 1 or > MaxBytes) throw new InvalidDataException("Image exceeds the 10 MB limit.");
-        using var buffer = new MemoryStream();
-        await input.CopyToAsync(buffer, cancellationToken);
-        if (buffer.Length != length || buffer.Length > MaxBytes) throw new InvalidDataException("Invalid image size.");
-        buffer.Position = 0;
-        var info = await Image.IdentifyAsync(buffer, cancellationToken);
-        if (info is null || info.Metadata.DecodedImageFormat is not (JpegFormat or PngFormat or WebpFormat) ||
-            info.Width < 32 || info.Height < 32 || (long)info.Width * info.Height > MaxPixels)
-            throw new InvalidDataException("Use a JPEG, PNG or WebP image between 32 pixels and 24 megapixels.");
-        buffer.Position = 0;
-        using var image = await Image.LoadAsync(buffer, cancellationToken);
-        image.Mutate(x => x.AutoOrient());
-        var width = image.Width;
-        var height = image.Height;
-        image.Metadata.ExifProfile = null;
-        image.Metadata.IccProfile = null;
-        image.Metadata.XmpProfile = null;
-        var variants = new Dictionary<string, byte[]>();
-        foreach (var (name, max) in Sizes)
+        var root = Path.Combine(Path.GetTempPath(), "mimuk-media-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
         {
-            using var resized = image.Clone(x => x.Resize(new ResizeOptions { Size = new Size(max, max), Mode = ResizeMode.Max }));
-            using var output = new MemoryStream();
-            await resized.SaveAsWebpAsync(output, new WebpEncoder { Quality = 78 }, cancellationToken);
-            variants[name] = output.ToArray();
+            var source = Path.Combine(root, "input");
+            await using (var file = File.Create(source)) await input.CopyToAsync(file, cancellationToken);
+            if (new FileInfo(source).Length != length) throw new InvalidDataException("Invalid image size.");
+            var probe = await RunAsync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,codec_name", "-of", "csv=p=0", source], cancellationToken);
+            var parts = probe.Trim().Split(',');
+            if (parts.Length < 3 || !int.TryParse(parts[1], out var width) || !int.TryParse(parts[2], out var height) ||
+                parts[0] is not ("mjpeg" or "png" or "webp") || width < 32 || height < 32 || (long)width * height > MaxPixels)
+                throw new InvalidDataException("Use a JPEG, PNG or WebP image between 32 pixels and 24 megapixels.");
+            var variants = new Dictionary<string, byte[]>();
+            foreach (var (name, max) in Sizes)
+            {
+                var target = Path.Combine(root, name + ".webp");
+                await RunAsync("ffmpeg", ["-nostdin", "-v", "error", "-threads", "1", "-i", source, "-frames:v", "1", "-vf", $"scale='min({max},iw)':'min({max},ih)':force_original_aspect_ratio=decrease", "-map_metadata", "-1", "-c:v", "libwebp", "-quality", "78", target], cancellationToken);
+                variants[name] = await File.ReadAllBytesAsync(target, cancellationToken);
+            }
+            return (width, height, variants);
         }
-        return (width, height, variants);
+        finally { Directory.Delete(root, true); }
+    }
+    private static async Task<string> RunAsync(string command, string[] arguments, CancellationToken ct)
+    {
+        using var process = new Process { StartInfo = new ProcessStartInfo(command) { RedirectStandardOutput = true, RedirectStandardError = true } };
+        foreach (var arg in arguments) process.StartInfo.ArgumentList.Add(arg);
+        process.Start();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch { process.Kill(true); throw new InvalidDataException("Image processing timed out."); }
+        var error = await process.StandardError.ReadToEndAsync(ct);
+        if (process.ExitCode != 0) throw new InvalidDataException("Image could not be decoded or processed. " + error[..Math.Min(error.Length, 200)]);
+        return await process.StandardOutput.ReadToEndAsync(ct);
     }
 }
