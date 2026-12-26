@@ -81,6 +81,7 @@
                         <div>Accepted <bdi>@UtcLabel(accepted)</bdi></div>
                     }
                     <p>Delivery accepted. Seller settlement status — @SettlementLabel(order.PayoutStatus). No payout was sent by Mimuk.</p>
+                    <ReviewForm OrderId="order.Id" SellerId="order.SellerId" @key="order.Id" />
                 }
                 @if (order.PaymentStatus == PaymentStatus.Confirmed && order.PayoutStatus == SellerPayoutStatus.NotEligible &&
                     order.Status is OrderStatus.AwaitingDelivery or OrderStatus.Delivered && order.DisputeStatus == DisputeStatus.None)

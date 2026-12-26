@@ -1,0 +1,62 @@
+@page "/account/saved"
+@attribute [Authorize]
+@using static Mimuk.Web.Components.Shared.ChatView
+@inject SavedService Store
+<PageTitle>@T("Saved","ذخیره‌ها") | Mimuk</PageTitle>
+<div class="page-wrap community">
+    <h1 class="page-title">@T("Saved","ذخیره‌ها")</h1>
+    <h2>@T("Saved searches","جستجوهای ذخیره‌شده")</h2>
+    @if (searches.Count == 0) { <a class="text-link" href="/search">@T("Discover listings","جستجوی آگهی‌ها")</a> }
+    @foreach (var s in searches)
+    {
+        <div class="detail-panel" @key="s.Id">
+            <a class="text-link" data-enhance-nav="false" href="@s.Url"><bdi>@s.Name</bdi></a>
+            <div class="form-actions">
+                @if (editing == s.Id)
+                {
+                    <input class="form-control" aria-label="@T("Search name","نام جستجو")" maxlength="180" @bind="name" @bind:event="oninput" />
+                    <button class="button" disabled="@string.IsNullOrWhiteSpace(name)" @onclick="() => Change(s.Id,name)">@T("Save name","ذخیره نام")</button>
+                }
+                else
+                {
+                    <button class="button small" @onclick="() => { editing = s.Id; name = s.Name; }">@T("Rename","تغییر نام")</button>
+                }
+                <button class="button small" @onclick="() => Change(s.Id,null)">@T("Remove search","حذف جستجو")</button>
+            </div>
+        </div>
+    }
+    <h2>@T("Favorites","علاقه‌مندی‌ها")</h2>
+    @if (favorites.Count == 0) { <p>@T("No favorites yet.","هنوز آگهی‌ای ذخیره نکرده‌اید.")</p> }
+    <div class="product-grid">
+    @foreach (var f in favorites)
+    {
+        <div @key="f.Id">
+            @if (f.Listing is {} listing) { <DiscoveryTile Card="listing" /> }
+            else { <p>@T("Listing unavailable","آگهی در دسترس نیست")</p> }
+            <button class="button small" @onclick="() => Remove(f.Id)">@T("Remove favorite","حذف از علاقه‌مندی‌ها")</button>
+        </div>
+    }
+    </div>
+</div>
+@code {
+    private List<(Guid Id, Mimuk.Web.Modules.Discovery.DiscoveryCard? Listing)> favorites = [];
+    private List<SavedSearch> searches = [];
+    private Guid? editing;
+    private string name = "";
+    protected override async Task OnInitializedAsync()
+    {
+        searches = await Store.SearchesAsync();
+        favorites = await Store.FavoritesAsync();
+    }
+    private async Task Change(Guid id, string? value)
+    {
+        await Store.ChangeAsync(id,value);
+        editing = null;
+        searches = await Store.SearchesAsync();
+    }
+    private async Task Remove(Guid id)
+    {
+        await Store.SetFavoriteAsync(id,false);
+        favorites.RemoveAll(f => f.Id == id);
+    }
+}

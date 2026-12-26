@@ -39,6 +39,7 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
     {
         base.OnModelCreating(builder);
         Conversation.Configure(builder);
+        Modules.Community.Community.Configure(builder);
         builder.HasDbFunction(typeof(Modules.Discovery.DiscoveryText).GetMethod(nameof(Modules.Discovery.DiscoveryText.NormalizeIndexed))!)
             .HasName("mimuk_discovery_normalize");
         builder.Entity<CatalogCategory>(e =>

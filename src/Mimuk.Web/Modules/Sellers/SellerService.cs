@@ -4,7 +4,7 @@ using Mimuk.Web.Modules.Marketplace;
 
 namespace Mimuk.Web.Modules.Sellers;
 
-public sealed class SellerService(MimukDbContext db, IActorContext actor)
+public sealed partial class SellerService(MimukDbContext db, IActorContext actor)
 {
     public async Task<SellerProfile> ApplyAsync(string storeName, string description, CancellationToken cancellationToken = default)
     {

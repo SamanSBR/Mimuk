@@ -19,6 +19,17 @@ public sealed record DiscoveryPage(int Count, int Page, List<DiscoveryCard> Card
     List<DiscoveryCategory> Categories, List<string> Conditions, List<string> Currencies);
 public sealed record DiscoverySuggestion(string Label, string? Category);
 
+internal static class CardProjection
+{
+    internal static IQueryable<DiscoveryCard> Cards(this IQueryable<Listing> items, MimukDbContext db) =>
+        items.Select(item => new DiscoveryCard(item.Id, item.Title, item.Condition, item.Price,
+                item.Currency, item.Seller!.StoreName,
+                db.ListingMedia.Where(m => m.ListingId == item.Id &&
+                    m.Asset.Status == MediaStatus.Approved && m.Asset.OwnerId == item.Seller!.UserId)
+                    .OrderByDescending(m => m.IsCover).ThenBy(m => m.Position)
+                    .Select(m => (Guid?)m.AssetId).FirstOrDefault()));
+}
+
 public sealed class DiscoveryService(MimukDbContext db, TimeProvider clock)
 {
     public const int PageSize = 24;
@@ -105,12 +116,7 @@ public sealed class DiscoveryService(MimukDbContext db, TimeProvider clock)
         };
         var cards = await sorted.ThenByDescending(r => r.Listing.PublishedAtUtc ?? r.Listing.CreatedAtUtc)
             .ThenBy(r => r.Listing.Id).Skip((page - 1) * PageSize).Take(PageSize)
-            .Select(r => new DiscoveryCard(r.Listing.Id, r.Listing.Title, r.Listing.Condition, r.Listing.Price,
-                r.Listing.Currency, r.Listing.Seller!.StoreName,
-                db.ListingMedia.Where(m => m.ListingId == r.Listing.Id &&
-                    m.Asset.Status == MediaStatus.Approved && m.Asset.OwnerId == r.Listing.Seller!.UserId)
-                    .OrderByDescending(m => m.IsCover).ThenBy(m => m.Position)
-                    .Select(m => (Guid?)m.AssetId).FirstOrDefault()))
+            .Select(r => r.Listing).Cards(db)
             .ToListAsync(token);
         await snapshot.CommitAsync(token);
 

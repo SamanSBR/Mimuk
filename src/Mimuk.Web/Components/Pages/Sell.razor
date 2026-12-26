@@ -5,143 +5,177 @@
 @inject MimukDbContext Db
 @inject IActorContext Actor
 @inject MarketplaceService Marketplace
-@inject MediaService Media
+@using static Mimuk.Web.Components.Shared.ChatView
 
 <PageTitle>Sell on Mimuk</PageTitle>
 <div class="page-wrap">
-    <h1 class="page-title">Make room for good finds.</h1>
+    <h1 class="page-title">@T("Sell on Mimuk","فروش در میموک")</h1>
     @if (seller is null)
     {
         <EditForm Model="application" OnValidSubmit="ApplyAsync" class="form-card">
             <DataAnnotationsValidator />
-            <span class="eyebrow">Become a seller</span><h2>Start your shop</h2>
-            <p>Seller profiles are reviewed before listings can be published.</p>
-            <label for="store-name">Shop name</label><InputText id="store-name" class="form-control" @bind-Value="application.StoreName" />
-            <label for="store-description">About your shop</label><InputTextArea id="store-description" class="form-control" @bind-Value="application.Description" />
+            <span class="eyebrow">@T("Become a seller","فروشنده شوید")</span><h2>@T("Start your shop","ساخت فروشگاه")</h2>
+            <p>@T("Seller profiles are reviewed before listings can be published.","پیش از انتشار آگهی، فروشگاه بررسی می‌شود.")</p>
+            <label for="store-name">@T("Shop name","نام فروشگاه")</label><InputText id="store-name" class="form-control" @bind-Value="application.StoreName" />
+            <label for="store-description">@T("About your shop","معرفی فروشگاه")</label><InputTextArea id="store-description" class="form-control" @bind-Value="application.Description" />
             <ValidationSummary />
-            <div class="form-actions"><button class="button primary" type="submit">Send for review</button></div>
+            <div class="form-actions"><button class="button primary" type="submit">@T("Send for review","ارسال برای بررسی")</button></div>
             @if (message is not null) { <p class="success-text" role="status">@message</p> }
             @if (error is not null) { <p class="error-text" role="alert">@error</p> }
         </EditForm>
     }
     else if (seller.Status != SellerStatus.Approved)
     {
-        <div class="form-card"><span class="status-pill">@seller.Status</span><h2>Your shop is with our team</h2><p>We’ll review the seller profile before opening listing tools.</p></div>
+        <div class="form-card"><span class="status-pill">@seller.Status</span><h2>@T("Your shop is with our team","بررسی فروشگاه")</h2><p>@T("We’ll review the seller profile before opening listing tools.","فقط فروشگاه‌های تأییدشده می‌توانند آگهی ثبت کنند.")</p></div>
     }
     else
     {
-        <SellerOrders Orders="sellerOrders" OnChanged="RefreshOrdersAsync" />
-        @foreach (var listing in managedListings)
+        <div class="form-actions">
+            <a class="text-link" href="/seller/@seller.Id">@T("Public shop","فروشگاه عمومی")</a>
+            <a class="text-link" href="/sell#new">@T("New listing","آگهی جدید")</a>
+            <a class="text-link" href="/sell#mine">@T("My listings","آگهی‌های من")</a>
+            <a class="text-link" href="/sell#sales">@T("Seller orders","سفارش‌های فروشگاه")</a>
+        </div>
+        @if (FocusOrder.HasValue)
         {
-            <section class="form-card" @key="listing.Id">
-                <div class="section-heading"><div><h2>@listing.Title</h2><p>@listing.Status · @listing.Price.ToString("N2") @listing.Currency</p></div></div>
-                @if (listing.ModerationReason is not null) { <p class="error-text">Review note: @listing.ModerationReason</p> }
-                <div class="form-actions">
-                    @if (listing.Status is ListingStatus.Draft or ListingStatus.Rejected) { <button class="button primary" @onclick="() => ManageListingAsync(listing, ListingActions.Submit)">Submit for review</button> }
-                    @if (listing.Status == ListingStatus.Published) { <button class="button" @onclick="() => ManageListingAsync(listing, ListingActions.Reserve)">Reserve</button> }
-                    @if (listing.Status == ListingStatus.Reserved) { <button class="button" @onclick="() => ManageListingAsync(listing, ListingActions.Release)">Make available</button><button class="button primary" @onclick="() => ManageListingAsync(listing, ListingActions.Sold)">Mark sold</button> }
-                    @if (listing.Status is ListingStatus.Published or ListingStatus.PendingReview or ListingStatus.Draft or ListingStatus.Rejected or ListingStatus.Reserved) { <button class="button" @onclick="() => ManageListingAsync(listing, ListingActions.Archive)">Archive</button> }
-                    @if (listing.Status is ListingStatus.Draft or ListingStatus.Rejected or ListingStatus.Published) { <button class="button" @onclick="() => BeginEdit(listing)">Edit details</button> }
-                </div>
-                @if (editingId == listing.Id)
-                {
-                    <EditForm Model="editDraft" OnValidSubmit="SaveEditAsync" class="form-card">
-                        <DataAnnotationsValidator />
-                        <label>Title</label><InputText class="form-control" @bind-Value="editDraft.Title" />
-                        <label>Description</label><InputTextArea class="form-control" @bind-Value="editDraft.Description" />
-                        <label>Category</label><InputSelect class="form-control" @bind-Value="editDraft.CategoryId"><option value="@Guid.Empty">Choose a category</option>@foreach (var category in categories) { <option value="@category.Id">@category.Name</option> }</InputSelect>
-                        <label>Condition</label><InputText class="form-control" @bind-Value="editDraft.Condition" />
-                        <label>Price (EUR)</label><InputNumber class="form-control" @bind-Value="editDraft.Price" />
-                        <div class="form-actions"><button class="button" type="button" @onclick="() => editingId = null">Cancel</button><button class="button primary" type="submit">Save and send to review</button></div>
-                    </EditForm>
-                }
-            </section>
-            <details class="listing-photo-panel">
-                <summary>@listing.Title <span class="status-pill">@listing.Status</span></summary>
-                <ListingImageManager ListingId="listing.Id" Title="@listing.Title" />
-            </details>
+            <SellerOrders Orders="sellerOrders" Focus="FocusOrder" OnChanged="RefreshOrdersAsync" />
         }
-        @if (photos.Count > 0)
+        @if (!FocusListing.HasValue && !FocusOrder.HasValue)
         {
-            <section class="form-card">
-                <h2>Replace an approved photo</h2>
-                <p>The existing photo stays visible until the replacement is approved.</p>
+            <details class="listing-photo-panel">
+                <summary>@T("Profile picture","تصویر فروشگاه")</summary>
+                <p>@T("Choose an approved photo. It appears while the listing is public.","عکس تأییدشده تا زمان انتشار آگهی نمایش داده می‌شود.")</p>
+                <button class="button" @onclick="() => Picture(null)">@T("Use initial","حرف اول نام")</button>
                 @foreach (var photo in photos)
                 {
-                    <label @key="photo.AssetId">
-                        <img src="/media/@photo.AssetId/thumb" width="80" alt="" />
-                        @photo.Title
-                        <InputFile disabled="@uploading" accept="image/jpeg,image/png,image/webp"
-                                   OnChange="e => ReplaceAsync(photo, e.File)" />
-                    </label>
+                    <button class="button" @onclick="() => Picture(photo.AssetId)" aria-pressed="@(seller.PictureId == photo.AssetId ? "true" : "false")">
+                        <img src="/media/@photo.AssetId/thumb" width="56" alt="@photo.Title" />
+                    </button>
                 }
-                <p role="status">@replacementMessage</p>
-            </section>
+            </details>
+            <div class="form-card" id="new">
+                <h2>@T("New listing","آگهی جدید")</h2>
+                <ListingEditor Categories="categories" Saved="SavedAsync" />
+            </div>
         }
-        <EditForm Model="draft" OnValidSubmit="SubmitListingAsync" class="form-card">
-            <DataAnnotationsValidator />
-            <span class="eyebrow">@seller.StoreName</span><h2>Submit a fixed-price listing</h2>
-            <label for="listing-title">Title</label><InputText id="listing-title" class="form-control" @bind-Value="draft.Title" />
-            <label for="listing-description">Description</label><InputTextArea id="listing-description" class="form-control" @bind-Value="draft.Description" />
-            <label for="listing-category">Category</label><InputSelect id="listing-category" class="form-control" @bind-Value="draft.CategoryId"><option value="@Guid.Empty">Choose a category</option>@foreach (var category in categories) { <option value="@category.Id">@category.Name</option> }</InputSelect>
-            <label for="listing-condition">Condition</label><InputText id="listing-condition" class="form-control" @bind-Value="draft.Condition" />
-            <label for="listing-price">Price (EUR)</label><InputNumber id="listing-price" class="form-control" @bind-Value="draft.Price" />
-            <ValidationSummary />
-            <p class="product-meta">Add and manage up to 10 photos after the listing is saved.</p>
-            <div class="callout">Auctions and negotiated offers are planned for a later phase. Mimuk currently supports fixed-price listings.</div>
-            <div class="form-actions"><button class="button" type="button" @onclick="SaveDraftAsync" disabled="@uploading">Save draft</button><button class="button primary" type="submit" disabled="@uploading">Submit for approval</button></div>
-            @if (message is not null) { <p class="success-text" role="status">@message</p> }
-            @if (error is not null) { <p class="error-text" role="alert">@error</p> }
-        </EditForm>
+        @if (message != null) { <p class="success-text" role="status">@message</p> }
+        @if (error != null) { <p class="error-text" role="alert">@error</p> }
+        @if (!FocusOrder.HasValue)
+        {
+            <h2 id="mine">@T("My listings","آگهی‌های من")</h2>
+            @if (managedListings.Count == 0) { <p>@T("No listings here.","آگهی‌ای وجود ندارد.")</p> }
+            @foreach (var listing in managedListings.Take(limit))
+            {
+                <section class="form-card" @key="listing.Id">
+                    <h2 dir="auto">@listing.Title</h2>
+                    <p>@State(listing.Status) · @listing.Price.ToString("N2") @listing.Currency</p>
+                    @if (listing.ModerationReason is not null) { <p class="error-text">@T("Review note","دلیل رد") · @listing.ModerationReason</p> }
+                    @if (listing.Status == ListingStatus.Published)
+                    {
+                        <a class="text-link" href="/listing/@listing.Id">@T("View listing","مشاهده آگهی")</a>
+                    }
+                    <details class="listing-photo-panel">
+                        <summary @onclick="() => opened.Add(listing.Id)">@T("Manage photos","مدیریت عکس‌ها") · @listing.Title</summary>
+                        @if (opened.Contains(listing.Id)) { <ListingImageManager ListingId="listing.Id" Title="@listing.Title" /> }
+                    </details>
+                    @if (editingId == listing.Id)
+                    {
+                        <ListingEditor Original="listing" Categories="categories" Saved="SavedAsync" Cancel="() => editingId = null" />
+                    }
+                    else
+                    {
+                        <div class="form-actions">
+                            @if (listing.Status is ListingStatus.Draft or ListingStatus.Rejected or ListingStatus.Published)
+                            {
+                                <button class="button primary" @onclick="() => editingId = listing.Id">@(listing.Status == ListingStatus.Draft ? T("Continue draft","ادامه پیش‌نویس") : T("Edit details","ویرایش جزئیات"))</button>
+                            }
+                            @if (listing.Status == ListingStatus.Published) { <button class="button" @onclick="() => ManageListingAsync(listing, ListingActions.Reserve)">@T("Reserve","رزرو")</button> }
+                            @if (listing.Status == ListingStatus.Reserved)
+                            {
+                                <button class="button" @onclick="() => ManageListingAsync(listing, ListingActions.Release)">@T("Make available","موجود کردن")</button>
+                                <button class="button primary" @onclick="() => ManageListingAsync(listing, ListingActions.Sold)">@T("Mark sold","ثبت فروش")</button>
+                            }
+                            @if (listing.Status is ListingStatus.Published or ListingStatus.PendingReview or ListingStatus.Draft or ListingStatus.Rejected or ListingStatus.Reserved)
+                            {
+                                <button class="button" @onclick="() => ManageListingAsync(listing, ListingActions.Archive)">@T("Archive","بایگانی")</button>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+            @if (managedListings.Count > limit) { <button class="button" @onclick="() => limit += 10">@T("Show more","نمایش بیشتر")</button> }
+        }
+        @if (!FocusListing.HasValue && !FocusOrder.HasValue)
+        {
+            <div id="sales"><SellerOrders Orders="sellerOrders" OnChanged="RefreshOrdersAsync" /></div>
+        }
     }
 </div>
 
 @code {
-    private static class ListingActions { public const string Submit = "submit", Reserve = "reserve", Release = "release", Sold = "sold", Archive = "archive"; }
+    [SupplyParameterFromQuery(Name="listing")] private Guid? FocusListing { get; set; }
+    [SupplyParameterFromQuery(Name="order")] private Guid? FocusOrder { get; set; }
+    private int limit = 10;
+    private HashSet<Guid> opened = [];
+    private static class ListingActions { public const string Reserve = "reserve", Release = "release", Sold = "sold", Archive = "archive"; }
     private SellerProfile? seller;
-    private bool uploading;
-    private sealed record Photo(Guid ListingId, Guid AssetId, string Title);
+    private sealed record Photo(Guid AssetId, string Title);
     private List<Photo> photos = [];
-    private string? replacementMessage;
-    private async Task ReplaceAsync(Photo photo, IBrowserFile file)
+    private static string State(ListingStatus state) => state switch
     {
-        if (uploading) return;
-        uploading = true;
+        ListingStatus.Draft => T("Draft","پیش‌نویس"),
+        ListingStatus.Rejected => T("Rejected","رد شده"),
+        ListingStatus.PendingReview => T("Pending review","در انتظار بررسی"),
+        ListingStatus.Published => T("Published","منتشر شده"),
+        ListingStatus.Reserved => T("Reserved","رزرو شده"),
+        ListingStatus.Sold => T("Sold","فروخته شده"),
+        _ => T("Archived","بایگانی شده")
+    };
+    private async Task Picture(Guid? id)
+    {
         try
         {
-            await using var stream = file.OpenReadStream(MediaProcessor.MaxBytes);
-            await Media.ReplaceAsync(photo.ListingId, photo.AssetId, stream, file.Size);
-            replacementMessage = "Replacement submitted for review.";
+            await Sellers.SetPictureAsync(id);
+            seller!.PictureId = id;
+            message = T("Profile picture updated.","تصویر فروشگاه تغییر کرد.");
         }
-        catch (Exception ex) when (ex is DomainRuleException or InvalidDataException) { replacementMessage = ex.Message; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { replacementMessage = "Could not upload photo. Check the file and listing."; }
-        finally { uploading = false; }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException)
+        { error = T("Photo unavailable.","عکس در دسترس نیست."); }
     }
-
+    private async Task SavedAsync(Guid id)
+    {
+        var item = await Db.Listings.AsNoTracking().SingleAsync(x => x.Id == id && x.SellerId == seller!.Id);
+        managedListings.RemoveAll(x => x.Id == id);
+        managedListings.Insert(0,item);
+        editingId = null;
+        error = null;
+        message = item.Status == ListingStatus.Draft
+            ? T("Draft saved. Manage photos or continue below.","پیش‌نویس ذخیره شد. در پایین عکس اضافه کنید یا ادامه دهید.")
+            : T("Listing submitted for review.","آگهی برای بررسی ارسال شد.");
+    }
     private List<CatalogCategory> categories = [];
     private List<MarketplaceOrder> sellerOrders = [];
     private List<Listing> managedListings = [];
     private SellerApplication application = new();
-    private ListingDraft draft = new();
-    private ListingDraft editDraft = new();
     private Guid? editingId;
     private string? message;
     private string? error;
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
         var userId = await Actor.GetUserIdAsync();
-        seller = await Db.Sellers.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId);
-        categories = await Db.Categories.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync();
+        await using var data = Db.CreateUnitOfWork();
+        seller = await data.Sellers.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId);
+        categories = await data.Categories.AsNoTracking().Include(x => x.Parent).Where(x => x.IsActive).OrderBy(x => x.Parent == null ? x.Name : x.Parent.Name).ThenBy(x => x.Name).ToListAsync();
         if (seller?.Status == SellerStatus.Approved)
         {
             sellerOrders = await Marketplace.SellerOrdersAsync();
-            managedListings = await Db.Listings.AsNoTracking().Where(x => x.SellerId == seller.Id)
-                .OrderByDescending(x => x.CreatedAtUtc).Take(10).ToListAsync();
-            photos = await (from link in Db.ListingMedia
-                            join listing in Db.Listings on link.ListingId equals listing.Id
+            managedListings = await data.Listings.AsNoTracking().Where(x => x.SellerId == seller.Id && (!FocusListing.HasValue || x.Id == FocusListing))
+                .OrderByDescending(x => x.CreatedAtUtc).ToListAsync();
+            photos = await (from link in data.ListingMedia
+                            join listing in data.Listings on link.ListingId equals listing.Id
                             where listing.SellerId == seller.Id && listing.Status == ListingStatus.Published &&
                                   link.Asset.OwnerId == userId && link.Asset.Status == MediaStatus.Approved
-                            select new Photo(listing.Id, link.AssetId, listing.Title)).ToListAsync();
+                            select new Photo(link.AssetId, listing.Title)).ToListAsync();
         }
     }
 
@@ -151,53 +185,6 @@
     {
         try { seller = await Sellers.ApplyAsync(application.StoreName, application.Description); message = "Your seller profile was sent for review."; }
         catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException) { error = ex.Message; }
-    }
-
-    private async Task SubmitListingAsync()
-    {
-        try
-        {
-
-            var listing = await Listings.SubmitAsync(new Listing { CategoryId = draft.CategoryId, Title = draft.Title, Description = draft.Description, Condition = draft.Condition, Price = draft.Price, Currency = "EUR" });
-            uploading = true;
-            managedListings.Insert(0, listing);
-            uploading = false;
-            message = "Listing saved. Add photos in its manager. Failed photos can be retried there.";
-            draft = new ListingDraft();
-        }
-        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or InvalidDataException or IOException) { error = ex.Message; uploading = false; }
-    }
-
-    private async Task SaveDraftAsync()
-    {
-        try
-        {
-            var listing = await Listings.SaveDraftAsync(new Listing { CategoryId = draft.CategoryId, Title = draft.Title, Description = draft.Description, Condition = draft.Condition, Price = draft.Price, Currency = "EUR" });
-            managedListings.Insert(0, listing);
-            message = "Draft saved. You can add photos and submit it for review when ready.";
-            draft = new ListingDraft();
-        }
-        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException) { error = ex.Message; }
-    }
-
-    private void BeginEdit(Listing listing)
-    {
-        editingId = listing.Id;
-        editDraft = new ListingDraft { Title = listing.Title, Description = listing.Description, Condition = listing.Condition, Price = listing.Price, CategoryId = listing.CategoryId };
-    }
-
-    private async Task SaveEditAsync()
-    {
-        if (editingId is not Guid id) return;
-        try
-        {
-            await Listings.UpdateAsync(id, editDraft.Title, editDraft.Description, editDraft.Condition, editDraft.Price, editDraft.CategoryId, submit: true);
-            var index = managedListings.FindIndex(x => x.Id == id);
-            if (index >= 0) managedListings[index] = await Db.Listings.AsNoTracking().SingleAsync(x => x.Id == id);
-            editingId = null;
-            message = "Listing saved and sent to review.";
-        }
-        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or KeyNotFoundException) { error = ex.Message; }
     }
 
     private async Task ManageListingAsync(Listing listing, string action)
@@ -216,13 +203,5 @@
     {
         [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(120)] public string StoreName { get; set; } = "";
         [System.ComponentModel.DataAnnotations.StringLength(2000)] public string Description { get; set; } = "";
-    }
-    private sealed class ListingDraft
-    {
-        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(180)] public string Title { get; set; } = "";
-        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(5000)] public string Description { get; set; } = "";
-        [System.ComponentModel.DataAnnotations.Required] public string Condition { get; set; } = "";
-        [System.ComponentModel.DataAnnotations.Range(typeof(decimal), "0.01", "10000000")] public decimal Price { get; set; }
-        public Guid CategoryId { get; set; }
     }
 }

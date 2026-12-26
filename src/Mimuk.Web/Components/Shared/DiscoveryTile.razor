@@ -1,0 +1,6 @@
+@using Mimuk.Web.Modules.Discovery
+<ProductCard Listing="@(new Listing { Id = Card.Id, Title = Card.Title, Condition = Card.Condition, Price = Card.Price, Currency = Card.Currency })"
+                                SellerName="@Card.SellerName" CoverId="Card.Cover" CoverLookupComplete="true" Discovery="true" />
+@code {
+    [Parameter, EditorRequired] public DiscoveryCard Card { get; set; } = null!;
+}

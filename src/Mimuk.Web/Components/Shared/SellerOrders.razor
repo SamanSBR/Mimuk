@@ -82,7 +82,7 @@
     <h2 id="seller-disputes-title">Disputed orders</h2>
     <p>Active disputes block delivery changes and seller payout eligibility until an administrator resolves them.</p>
     @if (disputes.Count == 0) { <p class="product-meta">No disputes to show.</p> }
-    @foreach (var dispute in disputes)
+    @foreach (var dispute in disputes.Where(d => Focus == null || d.OrderId == Focus))
     {
         <article class="detail-panel">
             <h3>@dispute.Order?.Listing?.Title · @OrderLabels.Label(dispute.Reason) · @OrderLabels.Label(dispute.Status)</h3>
@@ -103,8 +103,9 @@
 @code {
     [Parameter, EditorRequired] public List<MarketplaceOrder> Orders { get; set; } = [];
     [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public Guid? Focus { get; set; }
     private OrderStatus? filter;
-    private IEnumerable<MarketplaceOrder> Filtered => Orders.Where(x => filter is null || x.Status == filter);
+    private IEnumerable<MarketplaceOrder> Filtered => Orders.Where(x => (Focus == null || x.Id == Focus) && (filter is null || x.Status == filter));
     private Guid? pending;
     private bool busy;
     private string? notice;

@@ -1,0 +1,129 @@
+@using static Mimuk.Web.Components.Shared.ChatView
+@inject ListingService Service
+@inject DbContextOptions<MimukDbContext> Options
+
+@if (!preview)
+{
+    <form class="listing-editor" @onsubmit="Preview" @onsubmit:preventDefault>
+        <label for="@Field("title")">@T("Title","عنوان")</label>
+        <input id="@Field("title")" class="form-control" dir="auto" maxlength="180" @bind="draft.Title" />
+        <label for="@Field("category")">@T("Category","دسته‌بندی")</label>
+        <select id="@Field("category")" class="form-control" @bind="draft.CategoryId">
+            <option value="@Guid.Empty">@T("Choose a category","انتخاب دسته‌بندی")</option>
+            @foreach (var category in Categories)
+            {
+                <option value="@category.Id">@CategoryLabel(category)</option>
+            }
+        </select>
+        <label for="@Field("description")">@T("Description","توضیحات")</label>
+        <textarea id="@Field("description")" dir="auto" class="form-control" maxlength="5000" @bind="draft.Description"></textarea>
+        <label for="@Field("condition")">@T("Condition","وضعیت کالا")</label>
+        <input id="@Field("condition")" class="form-control" list="@Field("conditions")" maxlength="120" @bind="draft.Condition" />
+        <datalist id="@Field("conditions")"><option>@T("New","نو")</option><option>@T("Like new","در حد نو")</option><option>@T("Used","کارکرده")</option></datalist>
+        <label for="@Field("price")">@T("Price","قیمت") (@draft.Currency)</label>
+        <input id="@Field("price")" class="form-control" inputmode="decimal" dir="ltr" @bind="price" placeholder="0.00" />
+        @if (Original is null || Original.Status == ListingStatus.Draft)
+        {
+            <p>@T("Title and category are enough to save a draft. Add up to 10 optional photos to the saved draft.", "برای ذخیره پیش‌نویس عنوان و دسته کافی است. پس از ذخیره تا ۱۰ عکس اضافه کنید.")</p>
+        }
+        <div class="form-actions">
+            @if (Original is not null) { <button type="button" class="button" @onclick="Cancel">@T("Cancel","لغو")</button> }
+            @if (Original is null || Original.Status == ListingStatus.Draft)
+            {
+                <button type="button" class="button" disabled="@busy" @onclick="() => Save(false)">@T("Save draft","ذخیره پیش‌نویس")</button>
+            }
+            <button type="submit" class="button primary" disabled="@busy">@T("Preview listing","پیش‌نمایش آگهی")</button>
+        </div>
+    </form>
+}
+else
+{
+    <article class="detail-panel listing-preview">
+        <h3>@T("Listing preview","پیش‌نمایش آگهی")</h3>
+        @foreach (var photo in photos) { <img src="/media/private/@photo/card" width="140" alt="@draft.Title" /> }
+        <h2 dir="auto">@draft.Title</h2>
+        <strong><bdi>@draft.Price.ToString("N2") @draft.Currency</bdi></strong>
+        <p>@CategoryLabel(Categories.First(x => x.Id == draft.CategoryId)) · @draft.Condition</p>
+        <p dir="auto">@draft.Description</p>
+        <p>@T("Only approved listings and approved photos become public.","فقط آگهی و عکس‌های تأییدشده منتشر می‌شوند.")</p>
+        <div class="form-actions">
+            <button class="button" disabled="@busy" @onclick="() => preview = false">@T("Back to editing","بازگشت به ویرایش")</button>
+            <button class="button primary" disabled="@busy" @onclick="() => Save(true)">@T("Submit for approval","ارسال برای تأیید")</button>
+        </div>
+    </article>
+}
+@if (error != null) { <p class="error-text" role="alert">@error</p> }
+
+@code {
+    [Parameter] public Listing? Original { get; set; }
+    [Parameter, EditorRequired] public List<CatalogCategory> Categories { get; set; } = [];
+    [Parameter] public EventCallback<Guid> Saved { get; set; }
+    [Parameter] public EventCallback Cancel { get; set; }
+    private Listing draft = new();
+    private string? error;
+    private string price = "";
+    private bool busy, preview;
+    private List<Guid> photos = [];
+    private string Field(string name) => (Original is null ? "listing-" : "edit-") + name;
+    private string CategoryLabel(CatalogCategory category) =>
+        category.Parent == null ? category.Name : $"{category.Parent.Name} › {category.Name}";
+    protected override void OnInitialized()
+    {
+        if (Original is not {} item) return;
+        draft = new Listing { Title = item.Title, Description = item.Description, Condition = item.Condition,
+            CategoryId = item.CategoryId, Price = item.Price, Currency = item.Currency };
+        if (item.Price > 0) price = item.Price.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+    private string? Validate(bool submit)
+    {
+        if (string.IsNullOrWhiteSpace(draft.Title)) return T("Enter a title.","عنوان را وارد کنید.");
+        if (!Categories.Any(x => x.Id == draft.CategoryId)) return T("Choose a category.","دسته را انتخاب کنید.");
+        if (submit && string.IsNullOrWhiteSpace(draft.Description)) return T("Describe your item.","توضیحات کالا را بنویسید.");
+        if (submit && string.IsNullOrWhiteSpace(draft.Condition)) return T("Enter the condition.","وضعیت کالا را بنویسید.");
+        var value = new string(price.Trim().Select(c => char.IsDigit(c) ? (char)('0' + char.GetNumericValue(c)) : c).ToArray())
+            .Replace('٫','.').Replace(',','.');
+        if (value.Length == 0 && !submit) value = "0";
+        if (!decimal.TryParse(value, System.Globalization.NumberStyles.AllowDecimalPoint,
+                System.Globalization.CultureInfo.InvariantCulture, out var amount) ||
+            amount > 10000000 || (submit && amount <= 0) || decimal.Round(amount,2) != amount)
+            return T("Enter a price from 0.01 to 10,000,000 with up to two decimals.","قیمت بین ۰٫۰۱ و ۱۰٬۰۰۰٬۰۰۰ با حداکثر دو رقم اعشار وارد کنید.");
+        draft.Price = amount;
+        return null;
+    }
+    private async Task Preview()
+    {
+        if (busy || (error = Validate(true)) != null) return;
+        if (Original is not null)
+        {
+            await using var db = new MimukDbContext(Options);
+            photos = await db.ListingMedia.Where(x => x.ListingId == Original.Id &&
+                (x.Asset.Status == MediaStatus.Pending || x.Asset.Status == MediaStatus.Approved))
+                .OrderBy(x => x.Position).Select(x => x.AssetId).ToListAsync();
+        }
+        preview = true;
+    }
+    private async Task Save(bool submit)
+    {
+        if (busy || (error = Validate(submit)) != null) return;
+        busy = true;
+        try
+        {
+            if (Original is null)
+            {
+                if (submit) await Service.SubmitAsync(draft);
+                else await Service.SaveDraftAsync(draft);
+            }
+            else await Service.UpdateAsync(Original.Id, draft.Title, draft.Description, draft.Condition,
+                draft.Price, draft.CategoryId, submit);
+            await Saved.InvokeAsync(Original?.Id ?? draft.Id);
+            draft = new();
+            price = "";
+            preview = false;
+        }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            error = T("Check that the category is active and the listing is still editable.", "فعال بودن دسته و امکان ویرایش آگهی را بررسی کنید.");
+        }
+        finally { busy = false; }
+    }
+}

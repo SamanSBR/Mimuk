@@ -9,11 +9,19 @@ namespace Mimuk.Web.Modules.Listings;
 
 public sealed class ListingService(MimukDbContext db, IActorContext actor, TimeProvider? clock = null)
 {
+    private static void ValidateDraft(Listing item)
+    {
+        if (string.IsNullOrWhiteSpace(item.Title) || item.Title.Length > 180 || item.Description.Length > 5000 ||
+            item.Condition.Length > 120 || item.Price is < 0 or > 10000000 || decimal.Round(item.Price, 2) != item.Price)
+            throw new DomainRuleException("Check title, description, condition and EUR price (up to two decimals).");
+    }
+
     public async Task<Listing> SaveDraftAsync(Listing listing, CancellationToken cancellationToken = default)
     {
         var seller = await RequireApprovedSellerAsync(cancellationToken);
         if (!await db.Categories.AnyAsync(x => x.Id == listing.CategoryId && x.IsActive, cancellationToken))
             throw new DomainRuleException("Choose an active category.");
+        ValidateDraft(listing);
         listing.Seller = seller;
         listing.Category = null;
         listing.SellerId = seller.Id;
@@ -28,6 +36,7 @@ public sealed class ListingService(MimukDbContext db, IActorContext actor, TimeP
         var seller = await RequireApprovedSellerAsync(cancellationToken);
         if (!await db.Categories.AnyAsync(x => x.Id == listing.CategoryId && x.IsActive, cancellationToken))
             throw new DomainRuleException("Choose an active category.");
+        ValidateDraft(listing);
         listing.Seller = seller;
         listing.Category = null;
         listing.SellerId = seller.Id;
@@ -43,7 +52,20 @@ public sealed class ListingService(MimukDbContext db, IActorContext actor, TimeP
         var listing = await OwnedListingAsync(listingId, cancellationToken);
         if (!await db.Categories.AnyAsync(x => x.Id == categoryId && x.IsActive, cancellationToken))
             throw new DomainRuleException("Choose an active category.");
-        listing.UpdateDetails(title, description, condition, price, categoryId);
+        ValidateDraft(new Listing { Title = title, Description = description, Condition = condition, Price = price });
+        if (!submit && listing.Status == ListingStatus.Draft)
+        {
+            listing.Title = title.Trim();
+            listing.Description = description.Trim();
+            listing.Condition = condition.Trim();
+            listing.Price = price;
+            listing.CategoryId = categoryId;
+        }
+        else
+        {
+            if (!submit) throw new DomainRuleException("Only a draft can be saved without review.");
+            listing.UpdateDetails(title, description, condition, price, categoryId);
+        }
         if (submit && listing.Status != ListingStatus.PendingReview) listing.SubmitForReview();
         await OpenOrders.CloseAsync(db, listingId, (clock ?? TimeProvider.System).GetUtcNow(), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
@@ -56,7 +78,13 @@ public sealed class ListingService(MimukDbContext db, IActorContext actor, TimeP
         var listing = await OwnedListingAsync(listingId, cancellationToken);
         switch (action)
         {
-            case "submit": listing.SubmitForReview(); break;
+            case "submit":
+                ValidateDraft(listing);
+                if (string.IsNullOrWhiteSpace(listing.Condition) ||
+                    !await db.Categories.AnyAsync(x => x.Id == listing.CategoryId && x.IsActive, cancellationToken))
+                    throw new DomainRuleException("Choose an active category and enter the condition.");
+                listing.SubmitForReview();
+                break;
             case "reserve": listing.Reserve(); break;
             case "release": listing.ReleaseReservation(); break;
             case "archive": listing.Archive(); break;

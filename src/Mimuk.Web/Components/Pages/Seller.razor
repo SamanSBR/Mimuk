@@ -1,0 +1,67 @@
+@page "/seller/{Id:guid}"
+@using static Mimuk.Web.Components.Shared.ChatView
+@inject SellerService Sellers
+<PageTitle>@shop?.Name | Mimuk</PageTitle>
+<div class="page-wrap community">
+    @if (shop is null)
+    {
+        <p>@T("Shop unavailable","فروشگاه در دسترس نیست")</p>
+    }
+    else
+    {
+        <section class="detail-panel">
+            @if (shop.Picture is Guid picture)
+            {
+                <img class="shop-picture" src="/media/@picture/thumb" alt="@shop.Name" />
+            }
+            else
+            {
+                <span class="shop-picture" aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement(shop.Name)</span>
+            }
+            <h1><bdi>@shop.Name</bdi></h1>
+            <p>@T("Seller since","عضو از") @shop.Joined.ToString("Y")</p>
+            <p dir="auto">@shop.Bio</p>
+            <a class="text-link" href="#reviews">@(shop.Reviews.Count == 0 ? T("No reviews yet","بدون نظر") :
+                $"★ {shop.Reviews.Average(r => r.Stars):N1} / 5 · {shop.Reviews.Count} {T("verified reviews","نظر تأییدشده")}")</a>
+        </section>
+        <h2>@T("Active listings","آگهی‌های فعال") (@shop.Listings.Count)</h2>
+        <div class="product-grid">
+            @foreach (var listing in shop.Listings)
+            {
+                <div @key="listing.Id">
+                    <DiscoveryTile Card="listing" />
+                    @if (!own)
+                    {
+                        <a class="button small" href="/messages/new/@listing.Id">@T("Message seller","پیام به فروشنده")</a>
+                    }
+                </div>
+            }
+        </div>
+        <h2 id="reviews">@T("Verified purchases","خریدهای تأییدشده")</h2>
+        @foreach (var review in shop.Reviews)
+        {
+            <article class="detail-panel">
+                <strong>★ @review.Stars / 5</strong> · @review.CreatedUtc.ToString("d")
+                <p dir="auto">@review.Body</p>
+            </article>
+        }
+    }
+</div>
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [Inject] private AuthenticationStateProvider Auth { get; set; } = null!;
+    [Inject] private DbContextOptions<MimukDbContext> Options { get; set; } = null!;
+    private bool own;
+    private PublicShop? shop;
+    protected override async Task OnParametersSetAsync()
+    {
+        var id = Id;
+        shop = null;
+        var user = (await Auth.GetAuthenticationStateAsync()).User;
+        await using var data = new MimukDbContext(Options);
+        var owner = Guid.TryParse(user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var me)
+            && await data.Sellers.AnyAsync(x => x.Id == id && x.UserId == me);
+        var result = await Sellers.PublicAsync(id);
+        if (Id == id) { shop = result; own = owner; }
+    }
+}

@@ -6,25 +6,26 @@
     <header class="topbar">
         <a class="brand" href="/" aria-label="Mimuk home"><span class="brand-mark">m</span><span>mimuk</span></a>
         <nav class="main-nav" aria-label="Main navigation">
-            <a href="/search">Discover</a>
-            <a href="/sell">Sell on Mimuk</a>
-            <AuthorizeView Roles="Administrator"><a href="/admin">Admin studio</a></AuthorizeView>
+            <a href="/search">@ChatView.T("Discover","جستجو")</a>
+            <a href="/sell">@ChatView.T("Sell on Mimuk","فروش در میموک")</a>
+            <AuthorizeView><a href="/account/saved">@ChatView.T("Saved","ذخیره‌ها")</a></AuthorizeView>
+            <AuthorizeView Roles="Administrator"><a href="/admin">@ChatView.T("Admin studio","مدیریت")</a></AuthorizeView>
             <AuthorizeView>
-                <Authorized><a class="compact-only" href="/account/orders">My Mimuk</a></Authorized>
-                <NotAuthorized><a class="compact-only" href="/Identity/Account/Login">Sign in</a></NotAuthorized>
+                <Authorized><a class="compact-only" href="/account/orders">@ChatView.T("My Mimuk","میموک من")</a></Authorized>
+                <NotAuthorized><a class="compact-only" href="/Identity/Account/Login">@ChatView.T("Sign in","ورود")</a></NotAuthorized>
             </AuthorizeView>
         </nav>
         <form class="header-search" method="get" action="/search" role="search"><label class="sr-only" for="header-query">Search Mimuk</label><button type="button" class="header-search-open" onclick="MimukSearch.open()" aria-label="Open search">⌕</button><input id="header-query" name="q" placeholder="Search Mimuk" /><button type="submit" aria-label="Submit search">↗</button><button type="button" class="header-search-close" onclick="MimukSearch.close()" aria-label="Close search">×</button></form>
         <div class="top-actions">
-            <AuthorizeView><MessageLink /></AuthorizeView>
+            <AuthorizeView><MessageLink /><NotificationLink /></AuthorizeView>
             <a class="culture-link" data-enhance-nav="false" href="/culture/@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "en" : "fa")?returnUrl=@Uri.EscapeDataString(new Uri(Nav.Uri).PathAndQuery)" aria-label="Switch language">@(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa" ? "EN" : "فا")</a>
             <button class="icon-button theme-toggle" onclick="MimukTheme.toggle()" aria-label="Toggle color theme" title="Toggle color theme">◐</button>
             <AuthorizeView>
                 <Authorized>
-                    <a class="avatar-link" href="/account/orders">My Mimuk</a>
-                    <form method="post" action="/Identity/Account/Logout?returnUrl=/"><AntiforgeryToken /><button class="text-button" type="submit">Sign out</button></form>
+                    <a class="avatar-link" href="/account/orders">@ChatView.T("My Mimuk","میموک من")</a>
+                    <form method="post" action="/Identity/Account/Logout?returnUrl=/"><AntiforgeryToken /><button class="text-button" type="submit">@ChatView.T("Sign out","خروج")</button></form>
                 </Authorized>
-                <NotAuthorized><a class="login-link" href="/Identity/Account/Login">Sign in</a><a class="button primary small" href="/Identity/Account/Register">Join Mimuk</a></NotAuthorized>
+                <NotAuthorized><a class="login-link" href="/Identity/Account/Login">@ChatView.T("Sign in","ورود")</a><a class="button primary small" href="/Identity/Account/Register">@ChatView.T("Join Mimuk","ثبت نام")</a></NotAuthorized>
             </AuthorizeView>
         </div>
     </header>

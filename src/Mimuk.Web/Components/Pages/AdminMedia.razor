@@ -1,6 +1,6 @@
 @page "/admin/media"
 @attribute [Authorize(Roles = "Administrator")]
-@inject MimukDbContext Db
+@inject DbContextOptions<MimukDbContext> Options
 @inject MediaService Media
 
 <PageTitle>Media studio | Mimuk</PageTitle>
@@ -51,17 +51,18 @@
   protected override async Task OnInitializedAsync() => await LoadAsync();
   private async Task LoadAsync()
   {
-    var result = Db.MediaAssets.AsNoTracking().Include(x => x.Listings).AsQueryable();
+    await using var db = new MimukDbContext(Options);
+    var result = db.MediaAssets.AsNoTracking().Include(x => x.Listings).AsQueryable();
     if (Enum.TryParse<MediaStatus>(status, out var filter)) result = result.Where(x => x.Status == filter);
     if (!string.IsNullOrWhiteSpace(query)) result = result.Where(x => x.OwnerId.ToString().Contains(query) || x.Listings.Any(l => l.ListingId.ToString().Contains(query)));
     total = await result.CountAsync();
-    bytes = await Db.MediaAssets.SumAsync(x => (long?)x.ByteCount) ?? 0;
+    bytes = await db.MediaAssets.SumAsync(x => (long?)x.ByteCount) ?? 0;
     assets = await result.OrderByDescending(x => x.CreatedAtUtc).Skip(page * 24).Take(24).ToListAsync();
     var listingIds=assets.SelectMany(x=>x.Listings).Select(x=>x.ListingId).Distinct().ToArray();
-    var info=await Db.Listings.AsNoTracking().Where(x=>listingIds.Contains(x.Id)).Select(x=>new {x.Id,x.Title,SellerUserId=x.Seller!.UserId,Shop=x.Seller.StoreName,Email=x.Seller.User!.Email}).ToListAsync();
+    var info=await db.Listings.AsNoTracking().Where(x=>listingIds.Contains(x.Id)).Select(x=>new {x.Id,x.Title,SellerUserId=x.Seller!.UserId,Shop=x.Seller.StoreName,Email=x.Seller.User!.Email}).ToListAsync();
     listingNames=info.ToDictionary(x=>x.Id,x=>x.Title);
     var owners=assets.Select(x=>x.OwnerId).Distinct().ToArray();
-    sellerNames=await Db.Sellers.AsNoTracking().Where(x=>owners.Contains(x.UserId)).Select(x=>new {x.UserId,x.StoreName,Email=x.User!.Email}).ToDictionaryAsync(x=>x.UserId,x=>$"{x.StoreName} ({x.Email})");
+    sellerNames=await db.Sellers.AsNoTracking().Where(x=>owners.Contains(x.UserId)).Select(x=>new {x.UserId,x.StoreName,Email=x.User!.Email}).ToDictionaryAsync(x=>x.UserId,x=>$"{x.StoreName} ({x.Email})");
   }
   private async Task Remove(Guid id)
   {

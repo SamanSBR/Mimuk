@@ -1,0 +1,69 @@
+@page "/account/notifications"
+@attribute [Authorize]
+@inherits ChatView
+@inject NotificationService Notices
+@inject NavigationManager Nav
+<PageTitle>@T("Notifications","اعلان‌ها") | Mimuk</PageTitle>
+<div class="page-wrap community">
+    <h1 class="page-title">@T("Notifications","اعلان‌ها")</h1>
+    <button class="button" @onclick="() => Notices.ReadAsync()">@T("Mark all as read","خواندن همه")</button>
+    @if (Offline) { <p role="alert">@T("Could not load notifications.","بارگیری اعلان‌ها ناموفق بود.")</p> }
+    else if (items.Count == 0) { <p>@T("No notifications yet.","هنوز اعلانی ندارید.")</p> }
+    @foreach (var n in items)
+    {
+        <article class="detail-panel notice" @key="n.Id">
+            <a class="text-link" href="@Url(n)" @onclick:preventDefault @onclick="() => Open(n)">
+                @Title(n) · <bdi>@n.Resource.ToString("N")[..8]</bdi>
+            </a>
+            <small dir="ltr">@UtcLabel(n.CreatedUtc)</small>
+            @if (!n.Read)
+            {
+                <button class="button small" @onclick="() => Notices.ReadAsync(n.Id)">@T("Mark as read","علامت‌گذاری به‌عنوان خوانده‌شده")</button>
+            }
+        </article>
+    }
+    @if (items.Count == limit)
+    {
+        <button class="button" @onclick="More">@T("Show older","نمایش قدیمی‌ترها")</button>
+    }
+</div>
+@code {
+    private List<Notice> items = [];
+    private int limit = 30;
+    protected override async Task LoadAsync() => items = await Notices.HistoryAsync(limit);
+    private Task More() { limit += 30; return RefreshAsync(); }
+    private async Task Open(Notice n)
+    {
+        await Notices.ReadAsync(n.Id);
+        Nav.NavigateTo(Url(n));
+    }
+    private static string Url(Notice n) => n.Kind switch
+    {
+        "message" => $"/messages/{n.Resource}",
+        "review" => $"/seller/{n.Resource}#reviews",
+        "approved" or "rejected" => $"/sell?listing={n.Resource}",
+        _ when n.Kind.StartsWith("sale-") => $"/sell?order={n.Resource}",
+        _ => $"/account/orders/{n.Resource}"
+    };
+    private static string Title(Notice n) => n.Kind switch
+    {
+        "message" => T("New message","پیام تازه"),
+        "review" => T("New verified review","نظر تأییدشده جدید"),
+        "approved" => T("Listing approved","آگهی تأیید شد"),
+        "rejected" => T("Listing rejected","آگهی رد شد"),
+        "order-1" or "sale-1" => T("Order awaiting delivery","در انتظار تحویل"),
+        "order-2" or "sale-2" => T("Delivery recorded","تحویل ثبت شد"),
+        "order-3" or "sale-3" => T("Order completed","سفارش تکمیل شد"),
+        "order-4" or "sale-4" => T("Order cancelled","سفارش لغو شد"),
+        "order-5" or "sale-5" => T("Order expired","مهلت سفارش تمام شد"),
+        "order-6" or "sale-6" => T("Order unavailable","سفارش در دسترس نیست"),
+        "order-7" or "sale-7" => T("Order refunded","مبلغ سفارش بازگردانده شد"),
+        "reply" => T("Seller replied to dispute","پاسخ فروشنده به اختلاف"),
+        "dispute-0" or "sale-dispute-0" => T("Dispute opened","اختلاف ثبت شد"),
+        "dispute-1" or "sale-dispute-1" => T("Refund pending","بازپرداخت در انتظار تأیید"),
+        "dispute-2" or "sale-dispute-2" => T("Dispute needs review","اختلاف نیاز به بررسی دارد"),
+        "dispute-3" or "sale-dispute-3" => T("Dispute resolved with refund","اختلاف با بازپرداخت حل شد"),
+        "dispute-4" or "sale-dispute-4" => T("Dispute dismissed","اختلاف رد شد"),
+        _ => T("Update","به‌روزرسانی")
+    };
+}

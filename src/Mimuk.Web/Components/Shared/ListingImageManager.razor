@@ -1,28 +1,29 @@
+@using static Mimuk.Web.Components.Shared.ChatView
 @implements IAsyncDisposable
 @inject Mimuk.Web.Modules.Media.MediaService Media
 @inject DbContextOptions<MimukDbContext> Options
 @inject IJSRuntime JS
 
 <section class="image-manager" aria-label="Listing photos">
-  <div class="section-heading"><div><h3>@Title</h3><p>@assets.Count / 10 photos · Cover marked on image</p></div></div>
-  <label class="image-dropzone" @ondragover:preventDefault @ondrop="DropFiles" @ondrop:preventDefault><span>Choose or drop photos</span><InputFile multiple accept="image/jpeg,image/png,image/webp" capture="environment" OnChange="SelectFiles" /></label>
-  @if(files.Count>0){<button class="button primary small" disabled="@busy" @onclick="UploadAll">Upload selected (@files.Count(x=>x.State is FileState.Pending or FileState.Failed))</button>}
+  <div class="section-heading"><div><h3>@Title</h3><p>@assets.Count / 10 @T("photos · Cover marked on image","عکس · جلد روی تصویر مشخص است")</p></div></div>
+  <label class="image-dropzone" @ondragover:preventDefault @ondrop="DropFiles" @ondrop:preventDefault><span>@T("Choose or drop photos","انتخاب یا کشیدن عکس‌ها")</span><InputFile @ref="picker" multiple accept="image/jpeg,image/png,image/webp" disabled="@busy" OnChange="SelectFiles" /></label>
+  @if(files.Any(x => x.State is FileState.Pending or FileState.Failed)){<button class="button primary small" disabled="@busy" @onclick="UploadAll">@T("Upload selected","بارگذاری") (@files.Count(x=>x.State is FileState.Pending or FileState.Failed))</button>}
   @if(notice is not null){<p role="status">@notice</p>} @if(error is not null){<p role="alert" class="error-text">@error</p>}
   <div class="local-preview-grid">
     @foreach(var file in files){<article class="local-preview" @key="file.Id">
       @if(file.Preview is not null){<img src="@file.Preview" alt="Preview of @file.File.Name" />}
       <strong>@file.File.Name</strong><span class="status-pill">@file.StateLabel</span>
       @if(file.State==FileState.Uploading){<progress max="100" value="@file.Progress">@file.Progress%</progress><small>@file.Progress%</small>}
-      @if(file.State==FileState.Failed){<p class="error-text">@file.Error</p><button class="button secondary small" @onclick="()=>Retry(file)">Retry upload</button>}
-      @if(file.State==FileState.Completed){<button class="button secondary small" @onclick="()=>Dismiss(file)">Done</button>}
+      @if(file.State==FileState.Failed){<p class="error-text">@file.Error</p><button class="button secondary small" @onclick="()=>Retry(file)">@T("Retry upload","تلاش دوباره")</button>}
+      @if(file.State!=FileState.Uploading){<button class="button secondary small" @onclick="()=>Dismiss(file)">@(file.State==FileState.Completed ? T("Done","انجام شد") : T("Discard","کنار گذاشتن"))</button>}
     </article>}
   </div>
   <div class="image-manager-grid">
     @foreach(var item in assets){<article class="managed-image" draggable="true" @ondragstart="()=>dragged=item.AssetId" @ondragover:preventDefault @ondrop="()=>DropOn(item.AssetId)" @ondrop:preventDefault @key="item.AssetId">
-      @if(item.Status==MediaStatus.Approved){<img src="/media/@item.AssetId/card" alt="@Title" loading="lazy" width="480" height="360"/>}else{<img src="/media/private/@item.AssetId/card" alt="Pending private preview" loading="lazy" width="480" height="360"/>}
+      @if(item.Status!=MediaStatus.Removed){<img src="/media/private/@item.AssetId/card" alt="Pending private preview" loading="lazy" width="480" height="360"/>}
       <div class="managed-image-meta"><span class="status-pill">@(item.IsCover?"Cover · ":item.IsRequestedCover?"Cover after approval · ":"")@item.Status</span><div class="image-actions">
         <button class="button secondary small" aria-label="Move left" disabled="@(assets.IndexOf(item)==0||busy)" @onclick="()=>Move(item,-1)">←</button><button class="button secondary small" aria-label="Move right" disabled="@(assets.IndexOf(item)==assets.Count-1||busy)" @onclick="()=>Move(item,1)">→</button>
-        <button class="button secondary small" disabled="@(item.IsCover||item.IsRequestedCover||busy)" @onclick="()=>SetCover(item)">Make cover</button><button class="button secondary small" disabled="@busy" @onclick="()=>ChooseReplacement(item)">Replace</button><button class="button secondary small" disabled="@busy" @onclick="()=>Remove(item)">Remove</button>
+        <button class="button secondary small" disabled="@(item.IsCover||item.IsRequestedCover||busy)" @onclick="()=>SetCover(item)">@T("Make cover","انتخاب جلد")</button><button class="button secondary small" disabled="@(busy||item.Status!=MediaStatus.Approved)" @onclick="()=>ChooseReplacement(item)">@T("Replace","جایگزینی")</button><button class="button secondary small" disabled="@busy" @onclick="()=>Remove(item)">@T("Remove","حذف")</button>
       </div></div></article>
     }</div>
   <InputFile @ref="replacementPicker" class="hidden-file-picker" accept="image/jpeg,image/png,image/webp" OnChange="ReplacementSelected" />
@@ -33,23 +34,25 @@
   private sealed class Item{public Guid AssetId;public MediaStatus Status;public bool IsCover;public bool IsRequestedCover;}
   private enum FileState{Pending,Uploading,Completed,Failed}
   private sealed class UploadFile{public Guid Id=Guid.NewGuid();public required IBrowserFile File;public string? Preview;public FileState State;public int Progress;public string? Error;public string StateLabel=>State.ToString();}
-  private List<Item> assets=[];private List<UploadFile> files=[];private Guid? dragged;private bool busy;private string? notice,error;private InputFile? replacementPicker;private Item? replacementTarget;private IJSObjectReference? module;private bool bound;
+  private List<Item> assets=[];private List<UploadFile> files=[];private Guid? dragged;private bool busy;private string? notice,error;private InputFile? picker, replacementPicker;private Item? replacementTarget;private IJSObjectReference? module;private bool bound;
   protected override async Task OnAfterRenderAsync(bool first){if(!bound){module=await JS.InvokeAsync<IJSObjectReference>("import","/media-manager.js");await module.InvokeVoidAsync("bindDrop");bound=true;}}
   public async ValueTask DisposeAsync(){if(module is not null){foreach(var f in files)if(f.Preview is not null)try{await module.InvokeVoidAsync("revoke",f.Preview);}catch(JSDisconnectedException){}try{await module.DisposeAsync();}catch(JSDisconnectedException){}}}
   protected override Task OnParametersSetAsync()=>Load();
   private async Task Load(){await using var db=new MimukDbContext(Options);assets=await db.ListingMedia.AsNoTracking().Where(x=>x.ListingId==ListingId).OrderBy(x=>x.Position).Select(x=>new Item{AssetId=x.AssetId,Status=x.Asset.Status,IsCover=x.IsCover,IsRequestedCover=x.IsRequestedCover}).ToListAsync();}
-  private async Task SelectFiles(InputFileChangeEventArgs e){error=null;var picked=e.GetMultipleFiles(10);if(assets.Count+files.Count(x=>x.State!=FileState.Completed)+picked.Count>10){error="A listing can have up to 10 photos.";return;}var previews=module is null?[]:await module.InvokeAsync<string[]>("previews");for(var i=0;i<picked.Count;i++)files.Add(new UploadFile{File=picked[i],Preview=i<previews.Length?previews[i]:null});}
+  private async Task SelectFiles(InputFileChangeEventArgs e){error=null;
+    foreach(var old in files.Where(x=>x.State!=FileState.Completed).ToArray()) await Dismiss(old);
+    if(e.FileCount>10){error="A listing can have up to 10 photos.";return;}var picked=e.GetMultipleFiles(10);if(assets.Count+files.Count(x=>x.State!=FileState.Completed)+picked.Count>10){error="A listing can have up to 10 photos.";return;}var previews=module is null?[]:await module.InvokeAsync<string[]>("previews",picker?.Element);for(var i=0;i<picked.Count;i++)files.Add(new UploadFile{File=picked[i],Preview=i<previews.Length?previews[i]:null});}
   private Task DropFiles(DragEventArgs e)=>Task.CompletedTask;
   private async Task UploadAll(){foreach(var f in files.Where(x=>x.State is FileState.Pending or FileState.Failed).ToArray())await UploadOne(f);}
   private Task Retry(UploadFile f)=>UploadOne(f);
-  private async Task UploadOne(UploadFile f){if(busy)return;busy=true;f.State=FileState.Uploading;f.Progress=0;f.Error=null;StateHasChanged();try{await using var source=f.File.OpenReadStream(MediaProcessor.MaxBytes);await using var progress=new ProgressReadStream(source,f.File.Size,n=>InvokeAsync(()=>{f.Progress=n;StateHasChanged();}));await Media.UploadAsync(ListingId,f.Id,progress,f.File.Size);f.Progress=100;f.State=FileState.Completed;f.Error=null;if(f.Preview is not null&&module is not null){await module.InvokeVoidAsync("revoke",f.Preview);f.Preview=null;}notice=$"{f.File.Name} uploaded and awaiting moderation.";error=null;await Load();}catch(Exception ex) when(ex is IOException or InvalidDataException or DomainRuleException){f.State=FileState.Failed;f.Error=ex.Message;error="Some photos did not upload. Retry each failed photo here.";}finally{busy=false;StateHasChanged();}}
+  private async Task UploadOne(UploadFile f){if(busy)return;busy=true;f.State=FileState.Uploading;f.Progress=0;f.Error=null;StateHasChanged();try{await using var source=f.File.OpenReadStream(MediaProcessor.MaxBytes);await using var progress=new ProgressReadStream(source,f.File.Size,n=>InvokeAsync(()=>{f.Progress=n;StateHasChanged();}));await Media.UploadAsync(ListingId,f.Id,progress,f.File.Size);f.Progress=100;f.State=FileState.Completed;f.Error=null;if(f.Preview is not null&&module is not null){await module.InvokeVoidAsync("revoke",f.Preview);f.Preview=null;}notice=$"{f.File.Name} uploaded and awaiting moderation.";error=null;await Load();}catch(Exception ex) when(ex is IOException or InvalidDataException or DomainRuleException or UnauthorizedAccessException){f.State=FileState.Failed;f.Error=ex.Message;error="Some photos did not upload. Retry each failed photo here.";}finally{busy=false;StateHasChanged();}}
   private async Task Dismiss(UploadFile f){if(f.Preview is not null&&module is not null)await module.InvokeVoidAsync("revoke",f.Preview);files.Remove(f);}
   private async Task Move(Item item,int delta){var i=assets.IndexOf(item);var n=i+delta;if(n<0||n>=assets.Count)return;(assets[i],assets[n])=(assets[n],assets[i]);await Persist();}
   private async Task DropOn(Guid target){if(dragged is not Guid id||id==target)return;var from=assets.FindIndex(x=>x.AssetId==id);var to=assets.FindIndex(x=>x.AssetId==target);var it=assets[from];assets.RemoveAt(from);assets.Insert(to,it);dragged=null;await Persist();}
   private async Task SetCover(Item item){foreach(var x in assets){x.IsCover=x==item&&item.Status==MediaStatus.Approved;x.IsRequestedCover=x==item&&item.Status!=MediaStatus.Approved;}await Persist();}
   private async Task Persist(){var cover=assets.FirstOrDefault(x=>x.IsRequestedCover)?.AssetId??assets.FirstOrDefault(x=>x.IsCover)?.AssetId??assets.FirstOrDefault(x=>x.Status==MediaStatus.Approved)?.AssetId??assets.FirstOrDefault()?.AssetId;if(cover is null){await Load();return;}try{await Media.ReorderAsync(ListingId,assets.Select(x=>x.AssetId).ToArray(),cover.Value);notice="Photo order saved.";await Load();}catch(Exception ex)when(ex is DomainRuleException or UnauthorizedAccessException){error=ex.Message;await Load();}}
-  private async Task ChooseReplacement(Item item){replacementTarget=item;if(replacementPicker is not null)await module!.InvokeVoidAsync("clickPicker");}
-  private async Task ReplacementSelected(InputFileChangeEventArgs e){if(replacementTarget is null)return;var f=e.File;try{await using var stream=f.OpenReadStream(MediaProcessor.MaxBytes);await Media.ReplaceAsync(ListingId,replacementTarget.AssetId,stream,f.Size);notice="Replacement submitted for review.";await Load();}catch(Exception ex)when(ex is IOException or InvalidDataException or DomainRuleException){error=ex.Message;}replacementTarget=null;}
+  private async Task ChooseReplacement(Item item){replacementTarget=item;if(replacementPicker is not null)await module!.InvokeVoidAsync("clickPicker", replacementPicker.Element);}
+  private async Task ReplacementSelected(InputFileChangeEventArgs e){if(replacementTarget is null)return;var f=e.File;try{await using var stream=f.OpenReadStream(MediaProcessor.MaxBytes);await Media.ReplaceAsync(ListingId,replacementTarget.AssetId,stream,f.Size);notice="Replacement submitted for review.";await Load();}catch(Exception ex)when(ex is IOException or InvalidDataException or DomainRuleException or UnauthorizedAccessException){error=ex.Message;}replacementTarget=null;}
   private async Task Remove(Item item){if(!await JS.InvokeAsync<bool>("confirm","Remove this photo from the listing?"))return;await Media.DetachAsync(ListingId,item.AssetId);await Load();}
 
 }

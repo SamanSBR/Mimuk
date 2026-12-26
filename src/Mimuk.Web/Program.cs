@@ -1,3 +1,4 @@
+using Mimuk.Web.Modules.Community;
 using Mimuk.Web.Modules.Messaging;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Mimuk.Web.Components;
@@ -35,6 +36,9 @@ builder.Services.AddMarketplaceIdentity(builder.Environment, connectionString);
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<IActorContext, BlazorActorContext>();
 builder.Services.AddScoped<MessagingService>();
+builder.Services.AddScoped<SavedService>();
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddHostedService(sp => new NotificationListener(connectionString, sp.GetRequiredService<ChatNotifications>(), sp.GetRequiredService<ILogger<NotificationListener>>()));
 builder.Services.AddSingleton<ChatNotifications>();
 builder.Services.AddScoped<ChatCircuit>();
 builder.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<ChatCircuit>());

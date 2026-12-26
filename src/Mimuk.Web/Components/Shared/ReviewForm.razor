@@ -1,0 +1,38 @@
+@using static Mimuk.Web.Components.Shared.ChatView
+@inject MarketplaceService Marketplace
+@if (eligible)
+{
+    <h2>@T("Review this seller","نظر درباره فروشنده")</h2>
+    <label>@T("Rating","امتیاز")
+        <select class="form-control" @bind="stars">
+            <option value="0">@T("Choose a rating","انتخاب امتیاز")</option>
+            @for (int i = 5; i >= 1; i--) { <option value="@i">@i / 5</option> }
+        </select>
+    </label>
+    <label>@T("Public review · omit personal details","نظر عمومی · اطلاعات خصوصی ننویسید")
+        <textarea class="form-control" maxlength="1000" @bind="body" @bind:event="oninput"></textarea>
+    </label>
+    <button class="button primary" disabled="@(busy || stars == 0 || string.IsNullOrWhiteSpace(body))" @onclick="Send">@T("Post review","ثبت نظر")</button>
+}
+@if (posted) { <p role="status">@T("Review published","نظر منتشر شد")</p> }
+<a class="text-link" href="/seller/@SellerId#reviews">@T("Seller reviews","نظرهای فروشنده")</a>
+@code {
+    [Parameter] public Guid OrderId { get; set; }
+    [Parameter] public Guid SellerId { get; set; }
+    private int stars;
+    private string body = "";
+    private bool eligible, busy, posted;
+    protected override async Task OnInitializedAsync()
+    {
+        try { eligible = await Marketplace.CanReviewAsync(OrderId); }
+        catch (DomainRuleException) { eligible = false; }
+    }
+    private async Task Send()
+    {
+        if (busy) return;
+        busy = true;
+        try { posted = await Marketplace.SubmitReviewAsync(OrderId,stars,body); }
+        catch (DomainRuleException) { posted = false; }
+        finally { eligible = false; busy = false; }
+    }
+}

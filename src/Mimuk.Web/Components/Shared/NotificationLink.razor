@@ -1,0 +1,12 @@
+@inherits ChatView
+@inject NotificationService Notices
+<a class="notice-link" href="/account/notifications" aria-label="@($"{T("Notifications","اعلان‌ها")} ({count})")" title="@T("Notifications","اعلان‌ها")">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        <path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0M12 1v2"/>
+    </svg>
+    @if (count > 0) { <span aria-live="polite">@(count > 99 ? "99+" : count)</span> }
+</a>
+@code {
+    private int count;
+    protected override async Task LoadAsync() => count = await Notices.UnreadAsync();
+}
