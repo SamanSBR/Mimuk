@@ -1,0 +1,78 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Mimuk.Web.Modules.Catalog;
+using Mimuk.Web.Modules.Cms;
+using Mimuk.Web.Modules.Identity;
+using Mimuk.Web.Modules.Listings;
+using Mimuk.Web.Modules.Orders;
+using Mimuk.Web.Modules.Payments;
+using Mimuk.Web.Modules.Sellers;
+
+namespace Mimuk.Web.Infrastructure;
+
+public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
+    : IdentityDbContext<ApplicationUser, Microsoft.AspNetCore.Identity.IdentityRole<Guid>, Guid>(options)
+{
+    public DbSet<CatalogCategory> Categories => Set<CatalogCategory>();
+    public DbSet<SellerProfile> Sellers => Set<SellerProfile>();
+    public DbSet<Listing> Listings => Set<Listing>();
+    public DbSet<MarketplaceOrder> Orders => Set<MarketplaceOrder>();
+    public DbSet<PaymentRecord> Payments => Set<PaymentRecord>();
+    public DbSet<FinancialEvent> FinancialEvents => Set<FinancialEvent>();
+    public DbSet<CmsBanner> CmsBanners => Set<CmsBanner>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        builder.Entity<CatalogCategory>(e =>
+        {
+            e.ToTable("catalog_categories");
+            e.HasIndex(x => x.Slug).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            e.Property(x => x.Slug).HasMaxLength(140).IsRequired();
+            e.HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<SellerProfile>(e =>
+        {
+            e.ToTable("seller_profiles");
+            e.HasIndex(x => x.UserId).IsUnique();
+            e.Property(x => x.StoreName).HasMaxLength(120).IsRequired();
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<Listing>(e =>
+        {
+            e.ToTable("listings");
+            e.Property(x => x.Title).HasMaxLength(180).IsRequired();
+            e.Property(x => x.Price).HasPrecision(18, 2);
+            e.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            e.HasOne(x => x.Seller).WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<MarketplaceOrder>(e =>
+        {
+            e.ToTable("marketplace_orders");
+            e.Property(x => x.Total).HasPrecision(18, 2);
+            e.HasOne(x => x.Listing).WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Buyer).WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<PaymentRecord>(e =>
+        {
+            e.ToTable("payment_records");
+            e.HasIndex(x => x.IdempotencyKey).IsUnique();
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.HasOne(x => x.Order).WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinancialEvent>(e =>
+        {
+            e.ToTable("financial_events");
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.Property(x => x.EventType).HasMaxLength(80).IsRequired();
+        });
+        builder.Entity<CmsBanner>(e =>
+        {
+            e.ToTable("cms_banners");
+            e.Property(x => x.Locale).HasMaxLength(12).IsRequired();
+            e.Property(x => x.Title).HasMaxLength(180).IsRequired();
+        });
+    }
+}

@@ -1,0 +1,78 @@
+using Mimuk.Web.Modules.Listings;
+using Mimuk.Web.Modules.Marketplace;
+using Mimuk.Web.Modules.Orders;
+
+namespace Mimuk.Tests;
+
+public sealed class MarketplaceDomainTests
+{
+    private static Listing DraftListing() => new()
+    {
+        Title = "Ceramic mug",
+        Description = "Hand-thrown stoneware.",
+        Price = 24.50m,
+        Currency = "EUR",
+        SellingMethod = SellingMethod.FixedPrice
+    };
+
+    [Fact]
+    public void Listing_requires_positive_price_before_review()
+    {
+        var listing = DraftListing();
+        listing.Price = 0;
+        Assert.Throws<DomainRuleException>(listing.SubmitForReview);
+        Assert.Equal(ListingStatus.Draft, listing.Status);
+    }
+
+    [Fact]
+    public void Auction_is_not_accepted_in_phase_one()
+    {
+        var listing = DraftListing();
+        listing.SellingMethod = SellingMethod.Auction;
+        Assert.Throws<DomainRuleException>(listing.SubmitForReview);
+    }
+
+    [Fact]
+    public void Rejection_requires_reason_and_approved_listing_can_be_purchased()
+    {
+        var listing = DraftListing();
+        listing.SubmitForReview();
+        Assert.Throws<DomainRuleException>(() => listing.Reject(" "));
+        listing.Approve();
+        Assert.Equal(ListingStatus.Published, listing.Status);
+    }
+
+    [Fact]
+    public void Payment_confirmation_is_idempotent_and_does_not_make_payout_eligible()
+    {
+        var order = NewOrder();
+        order.ConfirmPayment();
+        order.ConfirmPayment();
+        Assert.Equal(OrderStatus.AwaitingDelivery, order.Status);
+        Assert.Equal(PaymentStatus.Confirmed, order.PaymentStatus);
+        Assert.Equal(DeliveryStatus.AwaitingSeller, order.DeliveryStatus);
+        Assert.Equal(SellerPayoutStatus.NotEligible, order.PayoutStatus);
+    }
+
+    [Fact]
+    public void Payout_becomes_eligible_only_after_delivery_acceptance()
+    {
+        var order = NewOrder();
+        Assert.Throws<DomainRuleException>(order.MarkDelivered);
+        order.ConfirmPayment();
+        order.MarkDelivered();
+        Assert.Equal(SellerPayoutStatus.NotEligible, order.PayoutStatus);
+        order.AcceptDelivery();
+        Assert.Equal(OrderStatus.Completed, order.Status);
+        Assert.Equal(SellerPayoutStatus.Eligible, order.PayoutStatus);
+    }
+
+    private static MarketplaceOrder NewOrder() => new()
+    {
+        BuyerId = Guid.NewGuid(),
+        SellerId = Guid.NewGuid(),
+        ListingId = Guid.NewGuid(),
+        Total = 24.50m,
+        Currency = "EUR"
+    };
+}
