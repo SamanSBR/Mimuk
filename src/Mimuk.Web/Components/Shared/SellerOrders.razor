@@ -9,15 +9,19 @@
         </div>
         <button class="button" disabled="@busy" @onclick="RefreshAsync">@T("Refresh orders","به‌روزرسانی سفارش‌ها")</button>
     </div>
-    <div class="form-actions">
+    <div class="form-actions order-filter @(Focus.HasValue ? "is-focused" : null)">
         <label for="order-filter">@T("Order status","وضعیت سفارش")</label>
-        <select id="order-filter" class="form-control" disabled="@busy" @bind="filter" @bind:after="Reset">
+        <select id="order-filter" class="form-control" disabled="@busy" aria-describedby="@(Focus.HasValue ? "focused-order-filter" : null)" @bind="filter" @bind:after="Reset">
             <option value="">All orders (@Orders.Count)</option>
             @foreach (var state in new[] { OrderStatus.AwaitingDelivery, OrderStatus.Delivered, OrderStatus.Completed })
             {
                 <option value="@state">@Label(state) (@Orders.Count(o => o.Status == state))</option>
             }
         </select>
+        @if (Focus.HasValue)
+        {
+            <p id="focused-order-filter" role="status">@T("Notification link · active status filter", "لینک اعلان · فیلتر وضعیت فعال")</p>
+        }
     </div>
     @if (notice is not null) { <p role="status">@notice</p> }
     @if (!Filtered.Any()) { <p class="product-meta">@T("No orders to show.","سفارشی وجود ندارد.")</p> }
@@ -113,8 +117,16 @@
     private List<OrderDispute> disputes = [];
     private readonly Dictionary<Guid, string> responses = [];
     private string? disputeNotice;
+    private Guid? appliedFocus;
 
     protected override async Task OnInitializedAsync() => await RefreshDisputesAsync();
+
+    protected override void OnParametersSet()
+    {
+        if (Focus == appliedFocus) return;
+        appliedFocus = Focus;
+        filter = Focus is { } id ? Orders.SingleOrDefault(x => x.Id == id)?.Status : null;
+    }
 
     private async Task RefreshDisputesAsync()
     {

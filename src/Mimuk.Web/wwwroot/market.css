@@ -113,6 +113,9 @@ button:active,.button:active { transform: translateY(1px); }
 .detail-panel .callout { font-size: 13px; }
 .seller-shortcuts,.account-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
 .seller-shortcuts a,.account-shortcuts a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 14px; background: var(--sage); color: var(--olive); border-radius: var(--control-radius); }
+.seller-shortcuts a[aria-current=page] { background: var(--action); color: var(--surface); }
+.order-filter.is-focused { align-items: center; padding: 10px; border: 1px solid var(--accent); border-radius: var(--control-radius); }
+.order-filter.is-focused p { flex-basis: 100%; margin: 0; color: var(--accent); font-size: 13px; }
 .listing-editor label { font-weight: 650; }
 .editor-progress { color: var(--olive); font-size: 14px; font-weight: 650; }
 .form-card:has(.listing-editor) { border-block-start: 3px solid var(--accent); }

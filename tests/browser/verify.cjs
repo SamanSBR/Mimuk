@@ -79,7 +79,7 @@ async function exercise({ admin, seller, buyer, guest }) {
   console.log('Approved, discovered, purchased', listing)
 
   await buyer.locator('.avatar-link').click()
-  await visit(seller, '/sell')
+  await visit(seller, '/sell?task=orders')
   await visit(admin, '/admin')
   for (const [page, table] of [[buyer,'.admin-table'],[seller,'.seller-orders'],[admin,'#orders']]) {
     const order = page.locator(table + ' tbody tr').filter({ hasText: title })

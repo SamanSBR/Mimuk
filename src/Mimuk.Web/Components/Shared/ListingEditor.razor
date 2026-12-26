@@ -1,6 +1,7 @@
 @using static Mimuk.Web.Components.Shared.ChatView
 @inject ListingService Service
 @inject DbContextOptions<MimukDbContext> Options
+@inject IJSRuntime JS
 
 @if (!preview)
 {
@@ -107,6 +108,7 @@ else
     private async Task Save(bool submit)
     {
         if (busy || (error = Validate(submit)) != null) return;
+        await JS.InvokeVoidAsync("mimukSeller.captureScroll");
         busy = true;
         try
         {

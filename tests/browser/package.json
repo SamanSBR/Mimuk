@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "verify": "node verify.cjs",
-    "mission-3g": "node mission-3g.cjs"
+    "mission-3g": "node mission-3g.cjs",
+    "mission-3h": "node mission-3h.cjs"
   },
   "devDependencies": { "playwright": "1.65.2" }
 }
