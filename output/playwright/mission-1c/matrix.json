@@ -1,0 +1,2162 @@
+[
+  {
+    "file": "admin-1440-ltr-dark.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "admin-1440-ltr-light.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "admin-1440-rtl-dark.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "admin-1440-rtl-light.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "admin-360-ltr-dark.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "admin-360-ltr-light.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "admin-360-rtl-dark.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "admin-360-rtl-light.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "admin-390-ltr-dark.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "admin-390-ltr-light.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "admin-390-rtl-dark.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "admin-390-rtl-light.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "admin-768-ltr-dark.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "admin-768-ltr-light.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "admin-768-rtl-dark.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "admin-768-rtl-light.jpg",
+    "role": "admin",
+    "route": "admin",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "application-1440-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "application-1440-ltr-light.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "application-1440-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "application-1440-rtl-light.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "application-360-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "application-360-ltr-light.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "application-360-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "application-360-rtl-light.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "application-390-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "application-390-ltr-light.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "application-390-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "application-390-rtl-light.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "application-768-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "application-768-ltr-light.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "application-768-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "application-768-rtl-light.jpg",
+    "role": "buyer",
+    "route": "application",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "denied-1440-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "denied-1440-ltr-light.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "denied-1440-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "denied-1440-rtl-light.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "denied-360-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "denied-360-ltr-light.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "denied-360-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "denied-360-rtl-light.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "denied-390-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "denied-390-ltr-light.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "denied-390-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "denied-390-rtl-light.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "denied-768-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "denied-768-ltr-light.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "denied-768-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "denied-768-rtl-light.jpg",
+    "role": "buyer",
+    "route": "denied",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "error-1440-ltr-dark.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "error-1440-ltr-light.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "error-1440-rtl-dark.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "error-1440-rtl-light.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "error-360-ltr-dark.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "error-360-ltr-light.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "error-360-rtl-dark.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "error-360-rtl-light.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "error-390-ltr-dark.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "error-390-ltr-light.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "error-390-rtl-dark.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "error-390-rtl-light.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "error-768-ltr-dark.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "error-768-ltr-light.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "error-768-rtl-dark.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "error-768-rtl-light.jpg",
+    "role": "seller",
+    "route": "error",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "home-1440-ltr-dark.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "home-1440-ltr-light.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "home-1440-rtl-dark.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "home-1440-rtl-light.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "home-360-ltr-dark.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "home-360-ltr-light.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "home-360-rtl-dark.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "home-360-rtl-light.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "home-390-ltr-dark.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "home-390-ltr-light.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "home-390-rtl-dark.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "home-390-rtl-light.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "home-768-ltr-dark.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "home-768-ltr-light.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "home-768-rtl-dark.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "home-768-rtl-light.jpg",
+    "role": "guest",
+    "route": "home",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "listing-1440-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "listing-1440-ltr-light.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "listing-1440-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "listing-1440-rtl-light.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "listing-360-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "listing-360-ltr-light.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "listing-360-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "listing-360-rtl-light.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "listing-390-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "listing-390-ltr-light.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "listing-390-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "listing-390-rtl-light.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "listing-768-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "listing-768-ltr-light.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "listing-768-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "listing-768-rtl-light.jpg",
+    "role": "buyer",
+    "route": "listing",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "login-1440-ltr-dark.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "login-1440-ltr-light.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "login-1440-rtl-dark.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "login-1440-rtl-light.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "login-360-ltr-dark.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "login-360-ltr-light.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "login-360-rtl-dark.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "login-360-rtl-light.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "login-390-ltr-dark.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "login-390-ltr-light.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "login-390-rtl-dark.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "login-390-rtl-light.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "login-768-ltr-dark.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "login-768-ltr-light.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "login-768-rtl-dark.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "login-768-rtl-light.jpg",
+    "role": "guest",
+    "route": "login",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "logout-1440-ltr-dark.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "logout-1440-ltr-light.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "logout-1440-rtl-dark.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "logout-1440-rtl-light.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "logout-360-ltr-dark.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "logout-360-ltr-light.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "logout-360-rtl-dark.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "logout-360-rtl-light.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "logout-390-ltr-dark.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "logout-390-ltr-light.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "logout-390-rtl-dark.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "logout-390-rtl-light.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "logout-768-ltr-dark.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "logout-768-ltr-light.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "logout-768-rtl-dark.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "logout-768-rtl-light.jpg",
+    "role": "admin",
+    "route": "logout",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "manage-1440-ltr-dark.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "manage-1440-ltr-light.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "manage-1440-rtl-dark.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "manage-1440-rtl-light.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "manage-360-ltr-dark.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "manage-360-ltr-light.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "manage-360-rtl-dark.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "manage-360-rtl-light.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "manage-390-ltr-dark.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "manage-390-ltr-light.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "manage-390-rtl-dark.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "manage-390-rtl-light.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "manage-768-ltr-dark.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "manage-768-ltr-light.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "manage-768-rtl-dark.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "manage-768-rtl-light.jpg",
+    "role": "admin",
+    "route": "manage",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "missing-1440-ltr-dark.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "missing-1440-ltr-light.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "missing-1440-rtl-dark.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "missing-1440-rtl-light.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "missing-360-ltr-dark.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "missing-360-ltr-light.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "missing-360-rtl-dark.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "missing-360-rtl-light.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "missing-390-ltr-dark.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "missing-390-ltr-light.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "missing-390-rtl-dark.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "missing-390-rtl-light.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "missing-768-ltr-dark.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "missing-768-ltr-light.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "missing-768-rtl-dark.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "missing-768-rtl-light.jpg",
+    "role": "seller",
+    "route": "missing",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "orders-1440-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "orders-1440-ltr-light.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "orders-1440-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "orders-1440-rtl-light.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "orders-360-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "orders-360-ltr-light.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "orders-360-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "orders-360-rtl-light.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "orders-390-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "orders-390-ltr-light.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "orders-390-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "orders-390-rtl-light.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "orders-768-ltr-dark.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "orders-768-ltr-light.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "orders-768-rtl-dark.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "orders-768-rtl-light.jpg",
+    "role": "buyer",
+    "route": "orders",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "recovery-1440-ltr-dark.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "recovery-1440-ltr-light.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "recovery-1440-rtl-dark.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "recovery-1440-rtl-light.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "recovery-360-ltr-dark.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "recovery-360-ltr-light.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "recovery-360-rtl-dark.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "recovery-360-rtl-light.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "recovery-390-ltr-dark.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "recovery-390-ltr-light.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "recovery-390-rtl-dark.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "recovery-390-rtl-light.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "recovery-768-ltr-dark.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "recovery-768-ltr-light.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "recovery-768-rtl-dark.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "recovery-768-rtl-light.jpg",
+    "role": "guest",
+    "route": "recovery",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "register-1440-ltr-dark.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "register-1440-ltr-light.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "register-1440-rtl-dark.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "register-1440-rtl-light.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "register-360-ltr-dark.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "register-360-ltr-light.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "register-360-rtl-dark.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "register-360-rtl-light.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "register-390-ltr-dark.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "register-390-ltr-light.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "register-390-rtl-dark.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "register-390-rtl-light.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "register-768-ltr-dark.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "register-768-ltr-light.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "register-768-rtl-dark.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "register-768-rtl-light.jpg",
+    "role": "guest",
+    "route": "register",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "search-1440-ltr-dark.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "search-1440-ltr-light.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "search-1440-rtl-dark.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "search-1440-rtl-light.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "search-360-ltr-dark.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "search-360-ltr-light.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "search-360-rtl-dark.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "search-360-rtl-light.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "search-390-ltr-dark.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "search-390-ltr-light.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "search-390-rtl-dark.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "search-390-rtl-light.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "search-768-ltr-dark.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "search-768-ltr-light.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "search-768-rtl-dark.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "search-768-rtl-light.jpg",
+    "role": "guest",
+    "route": "search",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "seller-1440-ltr-dark.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "seller-1440-ltr-light.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "seller-1440-rtl-dark.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "seller-1440-rtl-light.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "seller-360-ltr-dark.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "seller-360-ltr-light.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "seller-360-rtl-dark.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "seller-360-rtl-light.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "seller-390-ltr-dark.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "seller-390-ltr-light.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "seller-390-rtl-dark.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "seller-390-rtl-light.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "seller-768-ltr-dark.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "seller-768-ltr-light.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "issue": null
+  },
+  {
+    "file": "seller-768-rtl-dark.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "issue": null
+  },
+  {
+    "file": "seller-768-rtl-light.jpg",
+    "role": "seller",
+    "route": "seller",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "issue": null
+  }
+]

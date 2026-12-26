@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mimuk · Browser verification</title>
+<style>
+*{box-sizing:border-box}body{font:16px system-ui;margin:0 auto;padding:24px;max-width:1480px;background:#f8f7f3;color:#22251f}
+h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em;margin:0 0 8px}p{color:#535e53}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:20px auto}
+select{font:inherit;padding:8px 14px;background:white;border-radius:10px;border:1px solid #ccc}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(308px,100%),1fr));gap:18px}
+a{display:block;color:inherit;text-decoration:none;background:white;border-radius:14px;overflow:hidden;border:1px solid #dfe0da}
+a:hover,a:focus{outline:2px solid #ae482f}img{width:100%;display:block;height:auto}a{max-height:460px}
+strong{display:block;padding:12px}
+</style>
+<h1>Mimuk · Browser verification</h1>
+<p>Choose a viewport, direction and theme. Open any preview to inspect the full page.</p>
+<header>
+<select aria-label="Viewport"><option>360</option><option>390</option><option>768</option><option>1440</option></select>
+<select aria-label="Direction"><option value="ltr">English · LTR</option><option value="rtl">Persian · RTL</option></select>
+<select aria-label="Theme"><option value="light">Light</option><option value="dark">Dark</option></select>
+</header>
+<main></main>
+<script>
+const routes={home:'Home',search:'Discover',listing:'Listing',orders:'Buyer orders',admin:'Admin studio',seller:'Seller dashboard',application:'Seller application',login:'Sign in',register:'Join Mimuk',denied:'Access denied',missing:'Missing page',error:'Error',manage:'Account settings',logout:'Sign out',recovery:'Password recovery'}
+const controls=[...document.querySelectorAll('select')]
+function render(){
+  const suffix=controls.map(el=>el.value).join('-')
+  document.querySelector('main').innerHTML=Object.entries(routes).map(([name,label])=>{
+    const file=name+'-'+suffix+'.jpg'
+    return '<a href="'+file+'"><strong>'+label+' ↗</strong><img alt="'+label+'" src="'+file+'"></a>'
+  }).join('')
+}
+controls.forEach((el,i)=>{el.value=new URLSearchParams(location.search).get(i)||el.value;el.onchange=render})
+render()
+</script>
+</html>
