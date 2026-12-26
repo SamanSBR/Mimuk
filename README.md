@@ -50,6 +50,10 @@ Check the backup succeeded before adoption. The Development command compares col
 
 For future changes, run `dotnet ef migrations add ChangeName --project src/Mimuk.Web -o Infrastructure/Migrations`, review the generated changes and SQL, then apply the update. Keep schema upgrades separate from demo seeding. Use a separate production database and reviewed migration scripts with backups.
 
+## Verification
+
+See the [Mission 1C results](docs/mission-1c.md), [browser run instructions](tests/browser/README.md), and [screenshot gallery](output/playwright/mission-1c/index.html).
+
 ## Architecture
 
 See [docs/architecture.md](docs/architecture.md) for module boundaries, decisions, and risks. There is one deployable application and one database. Domain modules own their rules and expose application services; cross-module workflows are coordinated in application services. PostgreSQL and ASP.NET Core Identity are the intended persistence and authentication providers.
