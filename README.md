@@ -32,7 +32,7 @@ Demo accounts are created only by the explicit seed command in Development. Pass
 
 Development Identity accepts passwords of four or more characters without character-class rules. Production retains the 12-character policy and does not run the seed command. The admin panel is at `/admin`. The seller account has an approved sample shop; other seller states appear among the remaining demo accounts.
 
-The generator creates 20 seller profiles, 100 buyer accounts, 12 parent and 50 child categories, 500 listings, 200 orders, 100 simulated payment records, and 5 homepage banners. It generates only states supported by the current domain. CMS pages, media library, cart, shipping, seller payouts, and real payments are not implemented. Listing photography is not supported by the current listing/media model; cards show an explicit no-photo illustration state rather than a broken external image.
+The generator creates 20 seller profiles, 100 buyer accounts, 12 parent and 50 child categories, 500 listings, 200 orders, 100 simulated payment records, and 5 homepage banners. It generates only states supported by the current domain. CMS pages, media library, cart, shipping, seller payouts, and real payments are not implemented. Cards show an illustration until a listing has approved media.
 
 ### Adopt an existing EnsureCreated database once
 
