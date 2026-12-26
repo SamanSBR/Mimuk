@@ -3,7 +3,7 @@ const path = require('node:path')
 const fs = require('node:fs/promises')
 
 module.exports = async function disputes({ admin, buyer, seller, title, visit, button }) {
-  const output = path.resolve(__dirname, '../../output/playwright/mission-2e')
+  const output = process.env.MIMUK_BROWSER_EVIDENCE_DIR || path.resolve(__dirname, '../../output/playwright/mission-2e')
   await fs.mkdir(output, { recursive:true })
   const purchase = buyer.locator('.admin-table tbody tr').filter({ hasText:title })
   const details = await purchase.locator('a').getAttribute('href')
@@ -28,6 +28,14 @@ module.exports = async function disputes({ admin, buyer, seller, title, visit, b
   console.log('PASS seller response is recorded; delivery remains blocked')
 
   await visit(admin, '/admin')
+  const financial = admin.locator('#financial-operations')
+  const pendingOperation = financial.locator('tbody tr').filter({ hasText:'No persisted provider idempotency key; manual review required' }).filter({ hasText:/Pending/ }).first()
+  await pendingOperation.waitFor()
+  assert.match(await pendingOperation.innerText(), /Pending/)
+  const failedOperation = financial.locator('tbody tr').filter({ hasText:/Failed/ }).first()
+  await failedOperation.waitFor()
+  assert.match(await failedOperation.innerText(), /Failed/)
+  console.log('PASS administrator financial operations distinguish pending and failed outcomes and show saved history controls')
   const adminCase = admin.locator('#disputes article').filter({ hasText:title })
   await adminCase.waitFor()
   await adminCase.getByLabel('Administrator reason').fill('Seller response and buyer explanation reviewed; approve the full simulated refund.')

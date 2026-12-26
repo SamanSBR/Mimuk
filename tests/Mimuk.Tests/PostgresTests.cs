@@ -25,11 +25,13 @@ public sealed partial class PostgresTests : IAsyncLifetime
 {
     private readonly string schema = "test_" + Guid.NewGuid().ToString("N");
     private readonly NpgsqlConnection connection = new(Environment.GetEnvironmentVariable("MIMUK_TEST_POSTGRES"));
+    private string testConnectionString = "";
     private WebApplication app = null!;
 
     public async Task InitializeAsync()
     {
         var settings = new NpgsqlConnectionStringBuilder(connection.ConnectionString) { SearchPath = schema, Pooling = false };
+        testConnectionString = settings.ConnectionString;
         await connection.OpenAsync();
         await using var create = new NpgsqlCommand($"CREATE SCHEMA {schema}", connection);
         await create.ExecuteNonQueryAsync();

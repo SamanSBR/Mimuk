@@ -102,6 +102,7 @@ public sealed partial class MarketplaceService
                 ?? throw new DomainRuleException("Dispute unavailable.");
 
         RefundOperation? operation;
+        var newOperation = false;
         await using (var db = context.CreateUnitOfWork())
         await using (var tx = await LockOrderAsync(db, orderId, token))
         {
@@ -152,6 +153,7 @@ public sealed partial class MarketplaceService
                     Amount = payment.Amount, Currency = payment.Currency,
                     CreatedAtUtc = time.GetUtcNow() };
                 db.RefundOperations.Add(operation);
+                newOperation = true;
             }
             else if (operation.Status is RefundOperationStatus.Confirmed or RefundOperationStatus.Failed or RefundOperationStatus.NeedsReview)
                 throw new DomainRuleException("This refund operation is terminal and requires manual review.");
@@ -171,7 +173,7 @@ public sealed partial class MarketplaceService
         try
         {
             snapshot = await paymentProvider.GetRefundOperationAsync(operation!.ProviderIdempotencyKey, token);
-            if (snapshot.Status == ProviderOperationStatus.Unknown)
+            if (snapshot.Status == ProviderOperationStatus.Unknown && newOperation)
             {
                 var result = await paymentProvider.RefundAsync(operation.ProviderReference, operation.Amount, operation.Currency,
                     operation.ProviderIdempotencyKey, token);
@@ -198,8 +200,17 @@ public sealed partial class MarketplaceService
         var recovered = 0;
         foreach (var id in ids)
         {
-            var operation = await db.RefundOperations.AsNoTracking().SingleAsync(x => x.Id == id, token);
-            var snapshot = await paymentProvider.GetRefundOperationAsync(operation.ProviderIdempotencyKey, token);
+            RefundOperation? operation;
+            ProviderRefundSnapshot snapshot;
+            await using (var recoveryDb = context.CreateUnitOfWork())
+            {
+                var candidate = await recoveryDb.RefundOperations.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, token);
+                if (candidate is null) continue;
+                await using var recoveryTx = await LockOrderAsync(recoveryDb, candidate.OrderId, token);
+                operation = await recoveryDb.RefundOperations.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, token);
+                if (operation is null || operation.Status is not (RefundOperationStatus.Pending or RefundOperationStatus.Unknown)) continue;
+                snapshot = await paymentProvider.GetRefundOperationAsync(operation.ProviderIdempotencyKey, token);
+            }
             if (snapshot.Status == ProviderOperationStatus.Unknown)
             {
                 await WriteRefundAuditAsync(id, snapshot.Status, "ManualReview", "Provider has no authoritative refund result.", token);
@@ -220,7 +231,12 @@ public sealed partial class MarketplaceService
         await LockListingAsync(db, order.ListingId, token);
         var operation = await db.RefundOperations.SingleAsync(x => x.Id == operationId, token);
         var dispute = await db.OrderDisputes.SingleAsync(x => x.Id == operation.DisputeId, token);
-        if (operation.Status == RefundOperationStatus.Confirmed) return operation;
+        if (operation.Status == RefundOperationStatus.Confirmed)
+        {
+            AddRefundAudit(db, operation, provider.Status, "AlreadyFinalized", "Repeated provider observation matched an already finalized refund; no financial effect was added.");
+            await SaveAsync(db, tx, token);
+            return operation;
+        }
         if (provider.Status is ProviderOperationStatus.Unknown or ProviderOperationStatus.Pending)
         {
             operation.Status = RefundOperationStatus.Unknown;

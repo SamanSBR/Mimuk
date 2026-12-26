@@ -86,6 +86,7 @@ public sealed partial class MarketplaceService(MimukDbContext context, IActorCon
 
         var buyerId = await actor.GetUserIdAsync();
         PaymentRecord? payment;
+        var newIntent = false;
         var providerKey = $"mimuk-payment-{orderId:N}";
         await using (var db = context.CreateUnitOfWork())
         await using (var transaction = await LockOrderAsync(db, orderId, cancellationToken))
@@ -121,6 +122,7 @@ public sealed partial class MarketplaceService(MimukDbContext context, IActorCon
                     Currency = order.Currency, Status = PaymentStatus.Pending };
                 db.Payments.Add(payment);
                 await SaveAsync(db, transaction, cancellationToken); // durable intent before provider contact
+                newIntent = true;
             }
             else if (payment.Status is PaymentStatus.Confirmed or PaymentStatus.Failed or PaymentStatus.NeedsReview)
                 return payment;
@@ -137,7 +139,7 @@ public sealed partial class MarketplaceService(MimukDbContext context, IActorCon
         {
             providerSnapshot = await paymentProvider.GetOperationAsync(providerKey, cancellationToken);
             providerStatus = providerSnapshot.Status;
-            if (providerStatus == ProviderOperationStatus.Unknown)
+            if (providerStatus == ProviderOperationStatus.Unknown && newIntent)
             {
                 providerResult = await paymentProvider.ConfirmAsync(orderId, payment.Amount, payment.Currency, providerKey, cancellationToken);
                 providerStatus = !providerResult.Confirmed && providerResult.Status == ProviderOperationStatus.Confirmed
@@ -148,7 +150,8 @@ public sealed partial class MarketplaceService(MimukDbContext context, IActorCon
                 if (providerSnapshot.Status == ProviderOperationStatus.Unknown)
                     providerSnapshot = new(providerStatus, providerResult.Reference, orderId, payment.Amount, payment.Currency);
             }
-            else providerResult = new(providerStatus == ProviderOperationStatus.Confirmed, providerSnapshot.Reference, "Recovered from provider status.", providerStatus);
+            else providerResult = new(providerStatus == ProviderOperationStatus.Confirmed, providerSnapshot.Reference,
+                newIntent ? "Simulated provider result." : "Recovered from provider status; unknown operations are not resubmitted.", providerStatus);
         }
         catch (Exception ex)
         {
@@ -167,15 +170,21 @@ public sealed partial class MarketplaceService(MimukDbContext context, IActorCon
         var recovered = 0;
         foreach (var id in ids)
         {
-            var key = $"mimuk-payment-{id:N}";
-            var snapshot = await paymentProvider.GetOperationAsync(key, cancellationToken);
-            var state = snapshot.Status;
-            if (state == ProviderOperationStatus.Unknown)
+            PaymentRecord? candidate;
+            ProviderOperationSnapshot snapshot;
+            await using (var recoveryDb = context.CreateUnitOfWork())
+            await using (var recoveryTx = await LockOrderAsync(recoveryDb, id, cancellationToken))
             {
-                await WriteAuditAsync(id, state, "ManualReview", "Provider has no authoritative record for this operation.", cancellationToken);
+                candidate = await recoveryDb.Payments.AsNoTracking().SingleOrDefaultAsync(p => p.OrderId == id, cancellationToken);
+                if (candidate is null || candidate.Status is not (PaymentStatus.Pending or PaymentStatus.Unknown)) continue;
+                snapshot = await paymentProvider.GetOperationAsync(candidate.ProviderIdempotencyKey, cancellationToken);
+            }
+            if (snapshot.Status == ProviderOperationStatus.Unknown)
+            {
+                await WriteAuditAsync(id, snapshot.Status, "ManualReview", "Provider has no authoritative record for this operation; no new charge was submitted.", cancellationToken);
                 continue;
             }
-            var payment = await FinalizePaymentAsync(id, state, snapshot.Reference, cancellationToken, snapshot);
+            var payment = await FinalizePaymentAsync(id, snapshot.Status, snapshot.Reference, cancellationToken, snapshot);
             if (payment.Status is PaymentStatus.Confirmed or PaymentStatus.Failed) recovered++;
         }
         return recovered;
@@ -225,7 +234,14 @@ public sealed partial class MarketplaceService(MimukDbContext context, IActorCon
         await LockListingAsync(db, order.ListingId, token);
         order = await db.Orders.SingleAsync(o => o.Id == id, token);
         var payment = await db.Payments.SingleAsync(p => p.OrderId == id, token);
-        if (payment.Status == PaymentStatus.Confirmed || payment.Status == PaymentStatus.Failed) return payment;
+        if (payment.Status == PaymentStatus.Confirmed || payment.Status == PaymentStatus.Failed)
+        {
+            db.PaymentReconciliationAudits.Add(new PaymentReconciliationAudit { PaymentId = payment.Id,
+                AttemptedAtUtc = time.GetUtcNow(), ProviderStatus = state.ToString(), Outcome = "AlreadyFinalized",
+                Detail = "Repeated provider observation matched an already finalized payment; no financial effect was added." });
+            await SaveAsync(db, tx, token);
+            return payment;
+        }
         if (state is ProviderOperationStatus.Unknown or ProviderOperationStatus.Pending)
         {
             payment.Status = PaymentStatus.Unknown;

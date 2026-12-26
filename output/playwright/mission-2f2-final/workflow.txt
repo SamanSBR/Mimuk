@@ -1,0 +1,1 @@
+PASS buyer purchase, dispute and seller response; admin refund and operations panel pending/failed/manual-review states; buyer and seller histories; no payout eligibility; 48 responsive layout checks without horizontal overflow.

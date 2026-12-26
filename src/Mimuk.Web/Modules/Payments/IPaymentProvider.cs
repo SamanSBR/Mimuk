@@ -6,7 +6,7 @@ public sealed record ProviderPaymentResult(bool Confirmed, string Reference, str
     ProviderOperationStatus Status = ProviderOperationStatus.Confirmed);
 public enum ProviderOperationStatus { Unknown, Pending, Confirmed, Rejected }
 public enum SimulatedPaymentMode { Success, ExplicitRejection, TimeoutBeforeProcessing, TimeoutAfterProcessing, DelayedConfirmation, TemporarilyUnavailable }
-public enum SimulatedRefundMode { Success, ExplicitRejection, TimeoutBeforeProcessing, TimeoutAfterProcessing, TemporarilyUnavailable }
+public enum SimulatedRefundMode { Success, ExplicitRejection, TimeoutBeforeProcessing, TimeoutAfterProcessing, TemporarilyUnavailable, DelayedConfirmation }
 public sealed record ProviderOperationSnapshot(ProviderOperationStatus Status, string Reference, Guid? OrderId, decimal? Amount, string? Currency);
 public sealed record ProviderRefundSnapshot(ProviderOperationStatus Status, string Reference, string PaymentReference, decimal? Amount, string? Currency);
 
@@ -26,7 +26,7 @@ public interface IPaymentProvider
 public sealed class SimulatedPaymentProvider : IPaymentProvider
 {
     private readonly SimulatedProviderState state;
-    public SimulatedPaymentMode Mode { get; set; } = Enum.TryParse<SimulatedPaymentMode>(Environment.GetEnvironmentVariable("MIMUK_SIMULATOR_MODE"), true, out var mode) ? mode : SimulatedPaymentMode.Success;
+    public SimulatedPaymentMode Mode { get; set; } = ReadMode<SimulatedPaymentMode>("MIMUK_SIMULATOR_MODE");
     public SimulatedPaymentProvider(string? statePath = null) => state = string.IsNullOrWhiteSpace(statePath)
         ? SimulatedProviderState.Default : new SimulatedProviderState(statePath);
     public Task<ProviderPaymentResult> ConfirmAsync(Guid orderId, decimal amount, string currency, string idempotencyKey, CancellationToken cancellationToken)
@@ -49,7 +49,7 @@ public sealed class SimulatedPaymentProvider : IPaymentProvider
         return Task.FromResult(state.Snapshot(idempotencyKey));
     }
 
-    public SimulatedRefundMode RefundMode { get; set; } = Enum.TryParse<SimulatedRefundMode>(Environment.GetEnvironmentVariable("MIMUK_SIMULATOR_REFUND_MODE"), true, out var mode) ? mode : SimulatedRefundMode.Success;
+    public SimulatedRefundMode RefundMode { get; set; } = ReadMode<SimulatedRefundMode>("MIMUK_SIMULATOR_REFUND_MODE");
     public Task<ProviderOperationStatus> RefundAsync(string paymentReference, decimal amount, string currency, string idempotencyKey,
         CancellationToken cancellationToken)
     {
@@ -60,6 +60,18 @@ public sealed class SimulatedPaymentProvider : IPaymentProvider
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(state.RefundSnapshot(idempotencyKey));
+    }
+
+    private static T ReadMode<T>(string variable) where T : struct, Enum
+    {
+        var configured = Environment.GetEnvironmentVariable(variable);
+        if (string.IsNullOrWhiteSpace(configured)) return default;
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ??
+            Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";
+        if (environment is not ("Development" or "Testing"))
+            throw new InvalidOperationException("Simulator failure injection is restricted to Development and Testing.");
+        return Enum.TryParse<T>(configured, true, out var mode) ? mode :
+            throw new InvalidOperationException($"Invalid simulator mode in {variable}.");
     }
 }
 
@@ -152,7 +164,8 @@ internal sealed class SimulatedProviderState
             {
                 var suffix = key.Length > 12 ? key[^12..] : key;
                 prior = new(paymentReference, amount, currency,
-                    mode == SimulatedRefundMode.ExplicitRejection ? ProviderOperationStatus.Rejected : ProviderOperationStatus.Confirmed,
+                    mode == SimulatedRefundMode.ExplicitRejection ? ProviderOperationStatus.Rejected :
+                        mode == SimulatedRefundMode.DelayedConfirmation ? ProviderOperationStatus.Pending : ProviderOperationStatus.Confirmed,
                     $"SIM-REFUND-{suffix}");
                 rows[key] = prior;
                 WriteRefunds(rows);
@@ -166,6 +179,28 @@ internal sealed class SimulatedProviderState
     public ProviderRefundSnapshot RefundSnapshot(string key)
     {
         var row = ReadRefunds().GetValueOrDefault(key);
+        if (row?.Status == ProviderOperationStatus.Pending)
+        {
+            return WithProcessLock(refundPath, () =>
+            {
+                var rows = ReadRefunds();
+                if (rows.TryGetValue(key, out var pending) && pending.Status == ProviderOperationStatus.Pending && pending.StatusChecks > 0)
+                {
+                    pending = pending with { Status = ProviderOperationStatus.Confirmed };
+                    rows[key] = pending;
+                    WriteRefunds(rows);
+                    row = pending;
+                }
+                else if (pending is not null && pending.Status == ProviderOperationStatus.Pending)
+                {
+                    pending = pending with { StatusChecks = pending.StatusChecks + 1 };
+                    rows[key] = pending;
+                    WriteRefunds(rows);
+                    row = pending;
+                }
+                return new ProviderRefundSnapshot(row.Status, row.Reference, row.PaymentReference, row.Amount, row.Currency);
+            });
+        }
         return row is null ? new(ProviderOperationStatus.Unknown, "", "", null, null) :
             new(row.Status, row.Reference, row.PaymentReference, row.Amount, row.Currency);
     }
@@ -208,5 +243,5 @@ internal sealed class SimulatedProviderState
     }
 
     private sealed record StoredPayment(Guid OrderId, decimal Amount, string Currency, string Reference, ProviderOperationStatus Status);
-    private sealed record StoredRefund(string PaymentReference, decimal Amount, string Currency, ProviderOperationStatus Status, string Reference);
+    private sealed record StoredRefund(string PaymentReference, decimal Amount, string Currency, ProviderOperationStatus Status, string Reference, int StatusChecks = 0);
 }

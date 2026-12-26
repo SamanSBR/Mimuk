@@ -113,19 +113,19 @@
             @if (openPayments.Count == 0) { <p class="product-meta">No unresolved payment operations.</p> }
             else
             {
-                <div class="table-wrap"><table class="admin-table"><thead><tr><th>Order</th><th>Provider state</th><th>Amount</th><th>Attempts</th><th>Last attempt (UTC)</th><th>Audit entries</th></tr></thead><tbody>
+                <div class="table-wrap"><table class="admin-table"><thead><tr><th>Order</th><th>Outcome</th><th>Discrepancy</th><th>Amount</th><th>Attempts</th><th>Last attempt (UTC)</th><th>History</th></tr></thead><tbody>
                 @foreach (var payment in openPayments)
                 {
-                    <tr><td data-label="Order"><a class="text-link" href="/account/orders/@payment.OrderId">@(payment.Order?.Listing?.Title ?? payment.OrderId.ToString("N")[..8])</a></td><td data-label="Provider state">@payment.Status</td><td data-label="Amount"><bdi>@payment.Amount.ToString("N2") @payment.Currency</bdi></td><td data-label="Attempts">@payment.AttemptCount</td><td data-label="Last attempt (UTC)">@(payment.LastAttemptAtUtc?.ToString("u") ?? "Not attempted")</td><td data-label="Audit entries">@paymentAuditCount.GetValueOrDefault(payment.Id)</td></tr>
+                    <tr><td data-label="Order"><a class="text-link" href="/account/orders/@payment.OrderId">@(payment.Order?.Listing?.Title ?? payment.OrderId.ToString("N")[..8])</a></td><td data-label="Outcome">@payment.Status</td><td data-label="Discrepancy">@(string.IsNullOrWhiteSpace(payment.ProviderIdempotencyKey) ? "No persisted provider idempotency key; manual review required" : payment.Status == PaymentStatus.NeedsReview ? "Provider confirmation needs manual review" : payment.Status == PaymentStatus.Unknown ? "Provider outcome not yet authoritative" : payment.Status == PaymentStatus.Failed ? "Provider explicitly rejected the payment" : "Awaiting provider confirmation")</td><td data-label="Amount"><bdi>@payment.Amount.ToString("N2") @payment.Currency</bdi></td><td data-label="Attempts">@payment.AttemptCount</td><td data-label="Last attempt (UTC)">@(payment.LastAttemptAtUtc?.ToString("u") ?? "Not attempted")</td><td data-label="History"><details><summary>@paymentAuditCount.GetValueOrDefault(payment.Id) saved entries</summary>@foreach (var entry in paymentAudits.GetValueOrDefault(payment.Id, [])) { <p>@entry.AttemptedAtUtc.ToString("u") · @entry.ProviderStatus · @entry.Outcome · @entry.Detail</p> }</details></td></tr>
                 }
                 </tbody></table></div>
             }
             @if (openRefunds.Count > 0)
             {
                 <h3>Refund operations</h3>
-                <div class="table-wrap"><table class="admin-table"><thead><tr><th>Order</th><th>Provider state</th><th>Original amount</th><th>Attempts</th><th>Audit entries</th></tr></thead><tbody>
+                <div class="table-wrap"><table class="admin-table"><thead><tr><th>Order</th><th>Outcome</th><th>Discrepancy</th><th>Original amount</th><th>Attempts</th><th>History</th></tr></thead><tbody>
                 @foreach (var refund in openRefunds)
-                { <tr><td data-label="Order"><bdi>@refund.OrderId.ToString("N")[..8]</bdi></td><td data-label="Provider state">@refund.Status</td><td data-label="Original amount"><bdi>@refund.Amount.ToString("N2") @refund.Currency</bdi></td><td data-label="Attempts">@refund.AttemptCount</td><td data-label="Audit entries">@refundAuditCount.GetValueOrDefault(refund.Id)</td></tr> }
+                { <tr><td data-label="Order"><bdi>@refund.OrderId.ToString("N")[..8]</bdi></td><td data-label="Outcome">@refund.Status</td><td data-label="Discrepancy">@refundAuditDetail.GetValueOrDefault(refund.Id, refund.Status == RefundOperationStatus.Failed ? "Provider explicitly rejected the refund" : "No provider result recorded")</td><td data-label="Original amount"><bdi>@refund.Amount.ToString("N2") @refund.Currency</bdi></td><td data-label="Attempts">@refund.AttemptCount</td><td data-label="History"><details><summary>@refundAuditCount.GetValueOrDefault(refund.Id) saved entries</summary>@foreach (var entry in refundAudits.GetValueOrDefault(refund.Id, [])) { <p>@entry.AttemptedAtUtc.ToString("u") · @entry.ProviderStatus · @entry.Outcome · @entry.Detail</p> }</details></td></tr> }
                 </tbody></table></div>
             }
         </section>
@@ -172,6 +172,9 @@
     private bool dashboardReady;
     private readonly Dictionary<Guid, int> paymentAuditCount = [];
     private readonly Dictionary<Guid, int> refundAuditCount = [];
+    private readonly Dictionary<Guid, string> refundAuditDetail = [];
+    private readonly Dictionary<Guid, List<PaymentReconciliationAudit>> paymentAudits = [];
+    private readonly Dictionary<Guid, List<RefundReconciliationAudit>> refundAudits = [];
     private readonly Dictionary<Guid, string> rejectionReasons = [];
 
     protected override async Task OnInitializedAsync()
@@ -194,19 +197,29 @@
     private async Task RefreshFinancialOperationsAsync()
     {
         openPayments = await Db.Payments.AsNoTracking().Include(x => x.Order).ThenInclude(x => x!.Listing)
-            .Where(x => x.Status == PaymentStatus.Pending || x.Status == PaymentStatus.Unknown || x.Status == PaymentStatus.NeedsReview)
+            .Where(x => x.Status == PaymentStatus.Pending || x.Status == PaymentStatus.Unknown || x.Status == PaymentStatus.NeedsReview || x.Status == PaymentStatus.Failed)
             .OrderBy(x => x.CreatedAtUtc).ToListAsync();
         paymentAuditCount.Clear();
-        foreach (var group in await Db.PaymentReconciliationAudits.AsNoTracking().Where(a => openPayments.Select(p => p.Id).Contains(a.PaymentId))
-                     .GroupBy(a => a.PaymentId).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync())
-            paymentAuditCount[group.Id] = group.Count;
+        paymentAudits.Clear();
+        var savedPaymentAudits = await Db.PaymentReconciliationAudits.AsNoTracking()
+            .Where(a => openPayments.Select(p => p.Id).Contains(a.PaymentId)).OrderBy(a => a.AttemptedAtUtc).ToListAsync();
+        foreach (var group in savedPaymentAudits.GroupBy(a => a.PaymentId))
+        { paymentAuditCount[group.Key] = group.Count(); paymentAudits[group.Key] = group.ToList(); }
         openRefunds = await Db.RefundOperations.AsNoTracking()
-            .Where(x => x.Status == RefundOperationStatus.Pending || x.Status == RefundOperationStatus.Unknown || x.Status == RefundOperationStatus.NeedsReview)
+            .Where(x => x.Status == RefundOperationStatus.Pending || x.Status == RefundOperationStatus.Unknown || x.Status == RefundOperationStatus.NeedsReview || x.Status == RefundOperationStatus.Failed)
             .OrderBy(x => x.CreatedAtUtc).ToListAsync();
         refundAuditCount.Clear();
-        foreach (var group in await Db.RefundReconciliationAudits.AsNoTracking().Where(a => openRefunds.Select(r => r.Id).Contains(a.RefundOperationId))
-                     .GroupBy(a => a.RefundOperationId).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync())
-            refundAuditCount[group.Id] = group.Count;
+        refundAuditDetail.Clear();
+        refundAudits.Clear();
+        var savedRefundAudits = await Db.RefundReconciliationAudits.AsNoTracking()
+            .Where(a => openRefunds.Select(r => r.Id).Contains(a.RefundOperationId))
+            .OrderBy(a => a.AttemptedAtUtc).ToListAsync();
+        foreach (var group in savedRefundAudits.GroupBy(a => a.RefundOperationId))
+        {
+            refundAuditCount[group.Key] = group.Count();
+            refundAuditDetail[group.Key] = group.Last().Detail;
+            refundAudits[group.Key] = group.ToList();
+        }
     }
 
     private async Task ReconcilePaymentsAsync()
@@ -221,9 +234,11 @@
             await RefreshFinancialOperationsAsync();
             await RefreshAdminDisputesAsync();
         }
-        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or IOException)
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or IOException or TimeoutException)
         {
             reconciliationMessage = ex.Message;
+            await RefreshFinancialOperationsAsync();
+            await RefreshAdminDisputesAsync();
         }
         finally { reconciling = false; }
     }
@@ -249,8 +264,12 @@
             confirmDispute = null;
             await RefreshAdminDisputesAsync();
         }
-        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or IOException)
-        { reconciliationMessage = ex.Message; }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or IOException or TimeoutException)
+        {
+            reconciliationMessage = ex.Message;
+            await RefreshFinancialOperationsAsync();
+            await RefreshAdminDisputesAsync();
+        }
         finally { resolvingDispute = false; }
     }
 

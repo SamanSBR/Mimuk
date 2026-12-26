@@ -138,7 +138,10 @@ public sealed partial class PostgresTests
         Assert.Equal(ListingStatus.Published, (await db.Listings.AsNoTracking().SingleAsync(x => x.Id == listing.Id)).Status);
         Assert.Equal(PaymentStatus.Unknown, (await db.Payments.AsNoTracking().SingleAsync()).Status);
 
-        var confirmedService = new MarketplaceService(db, new Buyer(buyer.Id), new SimulatedPaymentProvider());
+        var statePath = Path.Combine(Path.GetTempPath(), $"mimuk-payment-db-failure-{Guid.NewGuid():N}.json");
+        var provider = new SimulatedPaymentProvider(statePath);
+        await provider.ConfirmAsync(order.Id, order.Total, order.Currency, $"mimuk-payment-{order.Id:N}", CancellationToken.None);
+        var confirmedService = new MarketplaceService(db, new Buyer(buyer.Id), provider);
         await Assert.ThrowsAsync<DomainRuleException>(() => confirmedService.CreateOrderAsync(listing.Id));
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE financial_events ADD CONSTRAINT fail_test_event CHECK (\"Amount\" < 0) NOT VALID");
         await Assert.ThrowsAsync<DbUpdateException>(() => confirmedService.PayAsync(order.Id, "provider-throws-key"));
@@ -151,6 +154,8 @@ public sealed partial class PostgresTests
         Assert.Equal(OrderStatus.AwaitingDelivery, (await confirmedService.BuyerOrderAsync(order.Id))!.Status);
         Assert.Single(await db.FinancialEvents.ToListAsync());
         Assert.Equal(PaymentStatus.Confirmed, (await db.Payments.AsNoTracking().SingleAsync()).Status);
+        if (File.Exists(statePath)) File.Delete(statePath);
+        if (File.Exists(statePath + ".refunds.json")) File.Delete(statePath + ".refunds.json");
     }
 
     private static Listing NewListing(SellerProfile? seller = null) => new()

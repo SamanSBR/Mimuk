@@ -1,0 +1,338 @@
+[
+  {
+    "role": "buyer",
+    "direction": "ltr",
+    "theme": "light",
+    "width": 360,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "ltr",
+    "theme": "light",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "ltr",
+    "theme": "light",
+    "width": 768,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "ltr",
+    "theme": "light",
+    "width": 1440,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "ltr",
+    "theme": "dark",
+    "width": 360,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "ltr",
+    "theme": "dark",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "ltr",
+    "theme": "dark",
+    "width": 768,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "ltr",
+    "theme": "dark",
+    "width": 1440,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "rtl",
+    "theme": "light",
+    "width": 360,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "rtl",
+    "theme": "light",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "rtl",
+    "theme": "light",
+    "width": 768,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "rtl",
+    "theme": "light",
+    "width": 1440,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "rtl",
+    "theme": "dark",
+    "width": 360,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "rtl",
+    "theme": "dark",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "rtl",
+    "theme": "dark",
+    "width": 768,
+    "overflow": false
+  },
+  {
+    "role": "buyer",
+    "direction": "rtl",
+    "theme": "dark",
+    "width": 1440,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "ltr",
+    "theme": "light",
+    "width": 360,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "ltr",
+    "theme": "light",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "ltr",
+    "theme": "light",
+    "width": 768,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "ltr",
+    "theme": "light",
+    "width": 1440,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "ltr",
+    "theme": "dark",
+    "width": 360,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "ltr",
+    "theme": "dark",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "ltr",
+    "theme": "dark",
+    "width": 768,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "ltr",
+    "theme": "dark",
+    "width": 1440,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "rtl",
+    "theme": "light",
+    "width": 360,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "rtl",
+    "theme": "light",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "rtl",
+    "theme": "light",
+    "width": 768,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "rtl",
+    "theme": "light",
+    "width": 1440,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "rtl",
+    "theme": "dark",
+    "width": 360,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "rtl",
+    "theme": "dark",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "rtl",
+    "theme": "dark",
+    "width": 768,
+    "overflow": false
+  },
+  {
+    "role": "seller",
+    "direction": "rtl",
+    "theme": "dark",
+    "width": 1440,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "ltr",
+    "theme": "light",
+    "width": 360,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "ltr",
+    "theme": "light",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "ltr",
+    "theme": "light",
+    "width": 768,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "ltr",
+    "theme": "light",
+    "width": 1440,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "ltr",
+    "theme": "dark",
+    "width": 360,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "ltr",
+    "theme": "dark",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "ltr",
+    "theme": "dark",
+    "width": 768,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "ltr",
+    "theme": "dark",
+    "width": 1440,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "rtl",
+    "theme": "light",
+    "width": 360,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "rtl",
+    "theme": "light",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "rtl",
+    "theme": "light",
+    "width": 768,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "rtl",
+    "theme": "light",
+    "width": 1440,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "rtl",
+    "theme": "dark",
+    "width": 360,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "rtl",
+    "theme": "dark",
+    "width": 390,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "rtl",
+    "theme": "dark",
+    "width": 768,
+    "overflow": false
+  },
+  {
+    "role": "admin",
+    "direction": "rtl",
+    "theme": "dark",
+    "width": 1440,
+    "overflow": false
+  }
+]

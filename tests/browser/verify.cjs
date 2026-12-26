@@ -6,7 +6,7 @@ const fs = require('node:fs/promises')
 const baseURL = process.env.MIMUK_BROWSER_URL
 if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(baseURL))
   throw Error('Set MIMUK_BROWSER_URL to the local demo host, including its port.')
-const output = path.resolve(__dirname, '../../output/playwright/mission-1c')
+const output = process.env.MIMUK_BROWSER_EVIDENCE_DIR || path.resolve(__dirname, '../../output/playwright/mission-1c')
 const problems = []
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const ready = page => page.locator('.app-shell[data-interactive=true]').waitFor()

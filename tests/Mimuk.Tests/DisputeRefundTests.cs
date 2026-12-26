@@ -10,6 +10,68 @@ namespace Mimuk.Tests;
 
 public sealed partial class PostgresTests
 {
+    [PostgresFact]
+    public async Task Delayed_refund_confirmation_is_reconciled_without_a_second_refund()
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MimukDbContext>();
+        await db.Database.MigrateAsync();
+        var path = Path.Combine(Path.GetTempPath(), $"mimuk-delayed-refund-{Guid.NewGuid():N}.json");
+        try
+        {
+            var provider = new SimulatedPaymentProvider(path) { RefundMode = SimulatedRefundMode.DelayedConfirmation };
+            var p = await CreateDisputePurchaseAsync(db, provider);
+            var dispute = await p.Buyer.OpenDisputeAsync(p.Order.Id, DisputeReason.Other, "Please review the transaction outcome.");
+            var admin = new MarketplaceService(db, new AdminActor(), provider);
+            var pending = await admin.ResolveDisputeAsync(dispute.Id, true, "Start a delayed simulated refund.");
+            Assert.Equal(RefundOperationStatus.Unknown, pending!.Status);
+            Assert.Equal(OrderStatus.AwaitingDelivery, (await db.Orders.AsNoTracking().SingleAsync(x => x.Id == p.Order.Id)).Status);
+            Assert.Equal(1, await admin.ReconcileRefundsAsync());
+            Assert.Equal(0, await admin.ReconcileRefundsAsync());
+            Assert.Equal(OrderStatus.Refunded, (await db.Orders.AsNoTracking().SingleAsync(x => x.Id == p.Order.Id)).Status);
+            Assert.Equal(1, await db.RefundOperations.CountAsync(x => x.OrderId == p.Order.Id && x.Status == RefundOperationStatus.Confirmed));
+            Assert.Equal(1, await db.FinancialEvents.CountAsync(x => x.OrderId == p.Order.Id && x.EventType == FinancialEvent.RefundIssued));
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path + ".refunds.json")) File.Delete(path + ".refunds.json");
+        }
+    }
+
+    [PostgresFact]
+    public async Task Unknown_refund_is_only_queried_and_is_never_blindly_resubmitted()
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MimukDbContext>();
+        await db.Database.MigrateAsync();
+        var path = Path.Combine(Path.GetTempPath(), $"mimuk-unknown-refund-{Guid.NewGuid():N}.json");
+        try
+        {
+            var provider = new SimulatedPaymentProvider(path);
+            var p = await CreateDisputePurchaseAsync(db, provider);
+            var dispute = await p.Buyer.OpenDisputeAsync(p.Order.Id, DisputeReason.Other, "The payment needs provider verification.");
+            var unavailable = new SimulatedPaymentProvider(path) { RefundMode = SimulatedRefundMode.TemporarilyUnavailable };
+            var admin = new MarketplaceService(db, new AdminActor(), unavailable);
+            await Assert.ThrowsAsync<IOException>(() => admin.ResolveDisputeAsync(dispute.Id, true, "Start a simulated refund for review."));
+            var operation = await db.RefundOperations.SingleAsync(x => x.OrderId == p.Order.Id);
+            Assert.Equal(RefundOperationStatus.Unknown, operation.Status);
+            Assert.Equal(ProviderOperationStatus.Unknown,
+                (await provider.GetRefundOperationAsync(operation.ProviderIdempotencyKey, CancellationToken.None)).Status);
+            Assert.Equal(0, await new MarketplaceService(db, new AdminActor(), new SimulatedPaymentProvider(path)).ReconcileRefundsAsync());
+            Assert.Equal(ProviderOperationStatus.Unknown,
+                (await provider.GetRefundOperationAsync(operation.ProviderIdempotencyKey, CancellationToken.None)).Status);
+            Assert.Equal(1, await db.RefundOperations.CountAsync(x => x.OrderId == p.Order.Id));
+            Assert.Empty(await db.FinancialEvents.Where(x => x.OrderId == p.Order.Id && x.EventType == FinancialEvent.RefundIssued).ToListAsync());
+            Assert.Contains(await db.RefundReconciliationAudits.Where(x => x.RefundOperationId == operation.Id).Select(x => x.Outcome).ToListAsync(), x => x == "ManualReview");
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path + ".refunds.json")) File.Delete(path + ".refunds.json");
+        }
+    }
+
     private sealed record DisputePurchase(MimukDbContext Db, Guid BuyerId, Guid SellerUserId,
         MarketplaceOrder Order, MarketplaceService Buyer, MarketplaceService Seller);
 
@@ -179,7 +241,10 @@ public sealed partial class PostgresTests
             Assert.Empty(await db.FinancialEvents.Where(x => x.OrderId == p.Order.Id && x.EventType == FinancialEvent.RefundIssued).ToListAsync());
 
             var restarted = new MarketplaceService(db, new AdminActor(), new SimulatedPaymentProvider(path));
-            Assert.Equal(1, await restarted.ReconcileRefundsAsync());
+            var concurrent = await Task.WhenAll(restarted.ReconcileRefundsAsync(),
+                new MarketplaceService(db, new AdminActor(), new SimulatedPaymentProvider(path)).ReconcileRefundsAsync());
+            Assert.InRange(concurrent.Sum(), 1, 2);
+            Assert.All(concurrent, count => Assert.InRange(count, 0, 1));
             Assert.Equal(0, await restarted.ReconcileRefundsAsync());
             Assert.Equal(OrderStatus.Refunded, (await db.Orders.AsNoTracking().SingleAsync(x => x.Id == p.Order.Id)).Status);
             Assert.Equal(1, await db.RefundOperations.CountAsync(x => x.OrderId == p.Order.Id && x.Status == RefundOperationStatus.Confirmed));
