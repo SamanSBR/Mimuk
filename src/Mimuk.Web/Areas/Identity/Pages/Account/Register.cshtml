@@ -1,26 +1,27 @@
 @page
+@using static Mimuk.Web.Components.Shared.ChatView
 @model Mimuk.Web.Areas.Identity.Pages.Account.RegisterModel
 @{
     ViewData["Title"] = "Create your account";
 }
-<h1>Join Mimuk</h1>
-<p>A good find is even better when it’s yours.</p>
+<h1>@T("Join Mimuk","عضویت در میموک")</h1>
+<p>@T("A good find is even better when it’s yours.","برای ذخیره آگهی و پیام به فروشنده حساب بسازید.")</p>
 <form method="post">
     @Html.AntiForgeryToken()
     <input type="hidden" asp-for="ReturnUrl" />
     <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
-    <label asp-for="Input.DisplayName">Your name</label>
+    <label asp-for="Input.DisplayName">@T("Your name","نام شما")</label>
     <input asp-for="Input.DisplayName" autocomplete="name" />
     <span asp-validation-for="Input.DisplayName" class="validation-message"></span>
-    <label asp-for="Input.Email">Email address</label>
-    <input asp-for="Input.Email" type="email" autocomplete="username" />
+    <label asp-for="Input.Email">@T("Email address","ایمیل")</label>
+    <input asp-for="Input.Email" type="email" dir="ltr" autocomplete="username" />
     <span asp-validation-for="Input.Email" class="validation-message"></span>
-    <label asp-for="Input.Password">Password</label>
+    <label asp-for="Input.Password">@T("Password","رمز عبور")</label>
     <input asp-for="Input.Password" autocomplete="new-password" />
     <span asp-validation-for="Input.Password" class="validation-message"></span>
-    <label asp-for="Input.ConfirmPassword">Confirm password</label>
+    <label asp-for="Input.ConfirmPassword">@T("Confirm password","تکرار رمز عبور")</label>
     <input asp-for="Input.ConfirmPassword" autocomplete="new-password" />
     <span asp-validation-for="Input.ConfirmPassword" class="validation-message"></span>
-    <button type="submit">Create account</button>
+    <button type="submit">@T("Create account","ساخت حساب")</button>
 </form>
-<p class="identity-switch">Already have an account? <a asp-page="Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a></p>
+<p class="identity-switch">@T("Already have an account?","حساب دارید؟") <a asp-page="Login" asp-route-returnUrl="@Model.ReturnUrl">@T("Sign in","ورود")</a></p>

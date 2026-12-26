@@ -6,25 +6,27 @@
     <a href="/listing/@Listing.Id" data-enhance-nav="@(Discovery ? "false" : null)" aria-label="@((Fa ? "مشاهده " : "View ") + Listing.Title)">
         <div class="product-image" role="img" aria-label="@((Fa ? "عکس " : "Product image for ") + Listing.Title)">
             @if (coverId is Guid id) { <img src="/media/@id/card" srcset="/media/@id/thumb 160w, /media/@id/card 480w" sizes="(max-width:640px) 50vw, 25vw" loading="lazy" width="480" height="480" alt="@Listing.Title" /> }
-            else if (Discovery) { <small class="discovery-no-photo">@(Fa ? "بدون عکس" : "No photo")</small> }
-            else { <span aria-hidden="true">@Glyph</span><small>Photo coming soon</small> }
+            else { <div class="no-photo"><MarketIcon Name="camera" /><small>@ChatView.T("No photo","بدون عکس")</small></div> }
         </div>
         <div class="product-info">
-            <span class="product-title">@Listing.Title</span>
-            <div class="product-meta"><span>@Listing.Condition</span><span>@(Discovery ? SellerName : $"by {Listing.Seller?.StoreName ?? "Mimuk seller"}")</span></div>
-            <span class="product-price"><bdi>@Listing.Price.ToString("N2") @Listing.Currency</bdi></span>
-            @if (!Discovery) { <span class="product-selling">Fixed price</span> }
+            <bdi class="product-title">@Listing.Title</bdi>
+            <strong class="product-price"><bdi>@Listing.Price.ToString("N2") @Listing.Currency</bdi></strong>
+            <div class="product-meta"><bdi>@MarketWords.Condition(Listing.Condition)</bdi><bdi>@(SellerName ?? Listing.Seller?.StoreName)</bdi></div>
         </div>
     </a>
+    @if (Favorites is not null)
+    {
+        <FavoriteButton Id="Listing.Id" Compact="true" ItemTitle="@Listing.Title" Initial="Favorites.Contains(Listing.Id)" @key="Listing.Id" />
+    }
 </article>
-
 @code {
     [Parameter, EditorRequired] public Listing Listing { get; set; } = default!;
     [Parameter] public Guid? CoverId { get; set; }
     [Parameter] public bool CoverLookupComplete { get; set; }
     [Parameter] public string? SellerName { get; set; }
     [Parameter] public bool Discovery { get; set; }
-    private bool Fa => Discovery && System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa";
+    [CascadingParameter] private HashSet<Guid>? Favorites { get; set; }
+    private bool Fa => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa";
     private Guid? coverId;
     protected override async Task OnParametersSetAsync()
     {
@@ -35,5 +37,4 @@
             .OrderByDescending(x => x.IsCover).ThenBy(x => x.Position)
             .Select(x => (Guid?)x.AssetId).FirstOrDefaultAsync();
     }
-    private string Glyph => Listing.Title.Contains("vase", StringComparison.OrdinalIgnoreCase) ? "◒" : Listing.Title.Contains("bag", StringComparison.OrdinalIgnoreCase) ? "▱" : "◉";
 }

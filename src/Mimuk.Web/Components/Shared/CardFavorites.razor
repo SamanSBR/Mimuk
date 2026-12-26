@@ -1,0 +1,20 @@
+@inject SavedService Store
+@inject AuthenticationStateProvider Auth
+<CascadingValue Value="favorites">@ChildContent</CascadingValue>
+@code {
+    [Parameter, EditorRequired] public IEnumerable<Guid> Ids { get; set; } = [];
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private HashSet<Guid>? favorites;
+    private Guid[] previous = [];
+    protected override async Task OnParametersSetAsync()
+    {
+        var ids = Ids.ToArray();
+        if (previous.SequenceEqual(ids)) return;
+        previous = ids;
+        if ((await Auth.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true)
+        {
+            var result = await Store.FavoriteIdsAsync(ids);
+            if (ReferenceEquals(previous, ids)) favorites = result;
+        }
+    }
+}

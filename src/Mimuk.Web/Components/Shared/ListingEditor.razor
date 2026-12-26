@@ -5,6 +5,7 @@
 @if (!preview)
 {
     <form class="listing-editor" @onsubmit="Preview" @onsubmit:preventDefault>
+        <div class="editor-progress">@T("1 of 2 · Item details","۱ از ۲ · مشخصات کالا")</div>
         <label for="@Field("title")">@T("Title","عنوان")</label>
         <input id="@Field("title")" class="form-control" dir="auto" maxlength="180" @bind="draft.Title" />
         <label for="@Field("category")">@T("Category","دسته‌بندی")</label>
@@ -39,6 +40,7 @@
 else
 {
     <article class="detail-panel listing-preview">
+        <div class="editor-progress">@T("2 of 2 · Review","۲ از ۲ · بازبینی")</div>
         <h3>@T("Listing preview","پیش‌نمایش آگهی")</h3>
         @foreach (var photo in photos) { <img src="/media/private/@photo/card" width="140" alt="@draft.Title" /> }
         <h2 dir="auto">@draft.Title</h2>

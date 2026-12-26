@@ -24,6 +24,7 @@
     </form>
     @if (result is null)
     {
+        <div aria-hidden="true" class="skeleton"></div>
         <p role="status">@T("Loading listings…", "در حال بارگیری آگهی‌ها…")</p>
     }
     else
@@ -134,12 +135,14 @@
                 }
                 else
                 {
+                    <CardFavorites Ids="result.Cards.Select(x => x.Id)">
                     <div class="product-grid">
                         @foreach (var card in result.Cards)
                         {
                             <DiscoveryTile @key="card.Id" Card="card" />
                         }
                     </div>
+                    </CardFavorites>
                     @if (result.Count > DiscoveryService.PageSize)
                     {
                         var lastPage = (result.Count - 1) / DiscoveryService.PageSize + 1;
@@ -244,7 +247,7 @@
         IEnumerable<(string, string)> Walk(DiscoveryCategory category, int depth)
         {
             if (!visited.Add(category.Id)) yield break;
-            yield return (category.Slug, new string(' ', Math.Min(depth, 10) * 3) + category.Name);
+            yield return (category.Slug, new string(' ', Math.Min(depth, 10) * 3) + MarketWords.Category(category.Name));
             foreach (var child in children[category.Id])
                 foreach (var item in Walk(child, depth + 1))
                     yield return item;

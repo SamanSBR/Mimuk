@@ -1,21 +1,22 @@
 @page
+@using static Mimuk.Web.Components.Shared.ChatView
 @model Mimuk.Web.Areas.Identity.Pages.Account.LoginModel
 @{
     ViewData["Title"] = "Sign in";
 }
-<h1>Welcome back</h1>
-<p>Sign in to keep your orders and shop connected.</p>
+<h1>@T("Welcome back","خوش آمدید")</h1>
+<p>@T("Sign in to keep your orders and shop connected.","برای پیگیری سفارش‌ها و پیام‌ها وارد شوید.")</p>
 <form method="post">
     @Html.AntiForgeryToken()
     <input type="hidden" asp-for="ReturnUrl" />
     <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
-    <label asp-for="Input.Email">Email address</label>
-    <input asp-for="Input.Email" type="email" autocomplete="username" autofocus />
+    <label asp-for="Input.Email">@T("Email address","ایمیل")</label>
+    <input asp-for="Input.Email" type="email" dir="ltr" autocomplete="username" autofocus />
     <span asp-validation-for="Input.Email" class="validation-message"></span>
-    <label asp-for="Input.Password">Password</label>
+    <label asp-for="Input.Password">@T("Password","رمز عبور")</label>
     <input asp-for="Input.Password" autocomplete="current-password" />
     <span asp-validation-for="Input.Password" class="validation-message"></span>
-    <label class="remember-field"><input asp-for="Input.RememberMe" /> Keep me signed in</label>
-    <button type="submit">Sign in</button>
+    <label class="remember-field"><input asp-for="Input.RememberMe" /> @T("Keep me signed in","مرا به خاطر بسپار")</label>
+    <button type="submit">@T("Sign in","ورود")</button>
 </form>
-<p class="identity-switch">New to Mimuk? <a asp-page="Register" asp-route-returnUrl="@Model.ReturnUrl">Create an account</a></p>
+<p class="identity-switch">@T("New to Mimuk?","تازه به میموک آمده‌اید؟") <a asp-page="Register" asp-route-returnUrl="@Model.ReturnUrl">@T("Create an account","ساخت حساب")</a></p>

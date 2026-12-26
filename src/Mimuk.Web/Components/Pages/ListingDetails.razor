@@ -1,3 +1,4 @@
+@using static Mimuk.Web.Components.Shared.ChatView
 @page "/listing/{Id:guid}"
 @inject NavigationManager Navigation
 @inject MarketplaceService Marketplace
@@ -8,7 +9,7 @@
 <div class="page-wrap">
     @if (listing is null)
     {
-        <div class="empty-state"><h2>This listing is not available</h2><a class="text-link" href="/search">Back to discovery →</a></div>
+        <div class="empty-state"><h2>@T("This listing is not available","این آگهی در دسترس نیست")</h2><a class="text-link" href="/search">@T("Back to discovery →","بازگشت به آگهی‌ها")</a></div>
     }
     else
     {
@@ -16,16 +17,16 @@
             <div class="detail-gallery">
               <div class="detail-image" tabindex="0" aria-label="Product image gallery. Use arrow keys to change image and Enter to open fullscreen." @onkeydown="GalleryKey" @ontouchstart="TouchStart" @ontouchend="TouchEnd">
                 @if (images.Count > 0) { <img src="/media/@images[selected]/detail" alt="@listing.Title" width="1200" height="900" @onclick="() => fullscreen = true" /> }
-                else { <span aria-hidden="true">◉</span><small>Seller photography coming soon</small> }
+                else { <div class="no-photo"><MarketIcon Name="camera" /><small>@T("No photo","بدون عکس")</small></div> }
               </div>
               @if (images.Count > 0) { <div class="gallery-controls"><button @onclick="Previous" aria-label="Previous image" disabled="@(images.Count<2)">←</button><span>@(selected + 1) / @images.Count</span><button @onclick="Next" aria-label="Next image" disabled="@(images.Count<2)">→</button></div> }
               @if (images.Count > 1) { <div class="gallery-thumbs">@for (var index = 0; index < images.Count; index++) { var i = index; <button class="@(selected==i?"selected":"")" aria-current="@(selected==i?"true":null)" @onclick="() => selected = i" aria-label="Show image @(i + 1)"><img src="/media/@images[i]/thumb" alt="" width="80" height="80" /></button> }</div> }
             </div>
             <div class="detail-copy">
-                <span class="eyebrow">Fixed price · @listing.Condition</span>
-                <h1>@listing.Title</h1>
-                <p>@listing.Description</p>
-                <div class="detail-price">@listing.Price.ToString("N2") @listing.Currency</div>
+                <span class="eyebrow">@T("Fixed price","قیمت ثابت") · @MarketWords.Condition(listing.Condition)</span>
+                <h1 dir="auto">@listing.Title</h1>
+
+                <div class="detail-price"><bdi>@listing.Price.ToString("N2") @listing.Currency</bdi></div>
                 <div class="detail-panel">
                     <a class="text-link" href="/seller/@listing.SellerId">@ChatView.T("Sold by","فروشنده") <bdi>@listing.Seller?.StoreName</bdi></a>
                     <AuthorizeView>
@@ -36,20 +37,21 @@
                         <Authorized>
                             @if (context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value != listing.Seller?.UserId.ToString())
                             {
-                                <a class="button secondary" href="/messages/new/@Id">@ChatView.T("Message seller","پیام به فروشنده")</a>
+                                <a class="button primary" href="/messages/new/@Id">@ChatView.T("Message seller","پیام به فروشنده")</a>
                             }
                         </Authorized>
-                        <NotAuthorized><a class="button secondary" href="/Identity/Account/Login?returnUrl=/messages/new/@Id">@ChatView.T("Message seller","پیام به فروشنده")</a></NotAuthorized>
+                        <NotAuthorized><a class="button primary" href="/Identity/Account/Login?returnUrl=/messages/new/@Id">@ChatView.T("Message seller","پیام به فروشنده")</a></NotAuthorized>
                     </AuthorizeView>
-                    <div class="callout">Review your order before confirming simulated payment. No real money is processed.</div>
+                    <div class="callout">@T("Review your order before confirming simulated payment. No real money is processed.","پیش از تأیید پرداخت آزمایشی، سفارش را بررسی کنید. پولی جابه‌جا نمی‌شود.")</div>
                     <AuthorizeView>
                         <Authorized>
-                            <button class="button primary" @onclick="BuyAsync" disabled="@(busy)">@(busy ? "Opening…" : "Buy securely")</button>
+                            <button class="button secondary" @onclick="BuyAsync" disabled="@(busy)">@(busy ? T("Opening…","در حال باز کردن…") : T("Buy securely","خرید امن"))</button>
                         </Authorized>
-                        <NotAuthorized><a class="button primary" href="/Identity/Account/Login?returnUrl=/listing/@Id">Sign in to buy</a></NotAuthorized>
+                        <NotAuthorized><a class="button secondary" href="/Identity/Account/Login?returnUrl=/listing/@Id">@T("Sign in to buy","ورود برای خرید")</a></NotAuthorized>
                     </AuthorizeView>
                     @if (error is not null) { <p class="error-text" role="alert">@error</p> }
                 </div>
+                <p dir="auto">@listing.Description</p>
             </div>
         </article>
     @if (fullscreen && images.Count > 0) { <div class="gallery-fullscreen" role="dialog" aria-modal="true" aria-label="Product images" tabindex="0" @onkeydown="GalleryKey"><button @onclick="() => {fullscreen = false;zoomed=false;}" aria-label="Close gallery">×</button><img class="@(zoomed?"zoomed":"")" src="/media/@images[selected]/large" alt="@listing.Title" @onclick="() => zoomed=!zoomed" /><div class="gallery-controls"><button @onclick="Previous">←</button><span>@(selected + 1) / @images.Count</span><button @onclick="Next">→</button><button @onclick="() => zoomed=!zoomed" aria-label="Toggle zoom">⌕</button></div></div> }
@@ -65,7 +67,7 @@
     private bool fullscreen;
     private bool zoomed;
     private double touchX;
-    private void GalleryKey(KeyboardEventArgs e) { if(e.Key=="Escape"){fullscreen=false;zoomed=false;} else if(e.Key=="ArrowLeft")Previous(); else if(e.Key=="ArrowRight")Next(); else if(e.Key=="Enter"&&images.Count>0)fullscreen=true; }
+    private void GalleryKey(KeyboardEventArgs e) { if (images.Count == 0) return; if(e.Key=="Escape"){fullscreen=false;zoomed=false;} else if(e.Key=="ArrowLeft")Previous(); else if(e.Key=="ArrowRight")Next(); else if(e.Key=="Enter"&&images.Count>0)fullscreen=true; }
     private void TouchStart(TouchEventArgs e) { if(e.Touches.Length>0)touchX=e.Touches[0].ClientX; }
     private void TouchEnd(TouchEventArgs e) { if(e.ChangedTouches.Length==0)return;var dx=e.ChangedTouches[0].ClientX-touchX;if(Math.Abs(dx)>45){if(dx<0)Next();else Previous();} }
     private void Previous() => selected = (selected - 1 + images.Count) % images.Count;

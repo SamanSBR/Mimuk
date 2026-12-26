@@ -209,7 +209,7 @@ public sealed class DemoDataSeeder(
             if (await db.CmsBanners.AnyAsync(x => x.Id == id, cancellationToken)) continue;
             db.CmsBanners.Add(new CmsBanner
             {
-                Id = id, Locale = i == 4 ? "fa" : "en", Eyebrow = i == 4 ? "انتخاب‌های تازه" : "A marketplace with a point of view",
+                Id = id, Locale = i == 4 ? "fa" : "en", Eyebrow = i == 4 ? "انتخاب‌های دقیق" : "Thoughtful finds",
                 Title = i switch { 0 => "Find the things that feel like you.", 1 => "Good design deserves another life.", 2 => "Meet the makers behind the finds.", 3 => "A little less noise. A lot more meaning.", _ => "چیزهای دوست‌داشتنی را دوباره پیدا کنید." },
                 Body = i == 4 ? "کالاهای خاص را از فروشندگان مستقل کشف کنید." : "Discover considered pieces from independent sellers, ready for their next home.",
                 ActionLabel = i == 4 ? "دیدن کالاها" : "Explore the collection", ActionUrl = "/search", IsPublished = i == 0,

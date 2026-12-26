@@ -8,6 +8,14 @@ namespace Mimuk.Web.Modules.Community;
 
 public sealed class SavedService(MimukDbContext context, IActorContext actor)
 {
+    public async Task<HashSet<Guid>> FavoriteIdsAsync(Guid[] ids)
+    {
+        var me = await actor.GetUserIdAsync();
+        await using var db = context.CreateUnitOfWork();
+        return await db.Set<Favorite>().Where(x => x.UserId == me && ids.Contains(x.ListingId))
+            .Select(x => x.ListingId).ToHashSetAsync();
+    }
+
     public async Task<bool> IsFavoriteAsync(Guid id)
     {
         var me = await actor.GetUserIdAsync();

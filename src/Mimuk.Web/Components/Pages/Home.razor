@@ -1,72 +1,69 @@
+@using Mimuk.Web.Modules.Discovery
 @page "/"
 @inject IServiceScopeFactory Scopes
+@using static Mimuk.Web.Components.Shared.ChatView
 
-<PageTitle>Mimuk — thoughtful finds, from people who care</PageTitle>
-<div class="page-wrap">
-    <section class="hero">
-        <div class="hero-copy">
-            @if (banner is not null)
-            {
-                <span class="eyebrow">@banner.Eyebrow</span>
-                <h1>@banner.Title</h1>
-                <p>@banner.Body</p>
-                <div class="hero-actions"><a class="button primary" href="@banner.ActionUrl">@banner.ActionLabel <span aria-hidden="true">↗</span></a><span class="hero-note">A marketplace with a little more meaning.</span></div>
-            }
-            else
-            {
-                <span class="eyebrow">A marketplace with a point of view</span>
-                <h1>Find the things that feel like <em>you.</em></h1>
-                <p>Meet independent sellers and discover pieces made to be kept, used and loved.</p>
-                <div class="hero-actions"><a class="button primary" href="/search">Explore the collection <span aria-hidden="true">↗</span></a><span class="hero-note">Thoughtful finds, always.</span></div>
-            }
-        </div>
-        <div class="hero-art" aria-hidden="true"><div class="art-disc one"></div><div class="art-disc two"></div><div class="art-product"></div></div>
-    </section>
-
-    <form class="search-wrap" method="get" action="/search">
-        <label class="search-box"><span class="search-icon" aria-hidden="true">⌕</span><input name="q" placeholder="Search listings" aria-label="Search Mimuk" /><button class="button primary" type="submit">Search</button></label>
+<PageTitle>@T("Mimuk marketplace","بازار میموک")</PageTitle>
+<div class="page-wrap market-home">
+    <form class="market-search" method="get" action="/search" role="search">
+        <MarketIcon Name="search" />
+        <input id="market-query" name="q" dir="auto" maxlength="180" aria-label="@T("Search Mimuk","جستجو در میموک")" placeholder="@T("What are you looking for?", "دنبال چه می‌گردید؟")" />
+        <button class="button primary" type="submit">@T("Search","جستجو")</button>
     </form>
-
-    @if (categories.Count > 0)
+    @if (Categories is { Count: > 0 })
     {
-        <nav class="category-row" aria-label="Shop by category">
-            @foreach (var category in categories) { <a class="category-pill" href="/search?category=@category.Slug">@category.Name</a> }
+        <nav class="category-row" aria-label="@T("Shop by category","دسته‌بندی کالاها")">
+            <a class="category-pill all-categories" href="/search"><MarketIcon Name="grid" />@T("All listings","همه آگهی‌ها")</a>
+            @foreach (var category in Categories)
+            {
+                <a class="category-pill" href="/search?category=@category.Slug"><bdi>@MarketWords.Category(category.Name)</bdi></a>
+            }
         </nav>
     }
-
+    <section class="hero market-feature">
+        <div class="feature-copy">
+            <p class="feature-eyebrow">@(!string.IsNullOrWhiteSpace(LocalBanner?.Eyebrow) ? LocalBanner.Eyebrow : T("Thoughtful finds","انتخاب‌های دقیق"))</p>
+            <h1>@(LocalBanner?.Title ?? T("Explore the marketplace","گشت‌وگذار در بازار"))</h1>
+            @if (LocalBanner is not null) { <p>@LocalBanner.Body</p> }
+            <a href="@(LocalBanner?.ActionUrl ?? "/search")">@(LocalBanner?.ActionLabel ?? T("Browse listings","مشاهده آگهی‌ها")) <MarketIcon Name="arrow" /></a>
+        </div>
+        <img src="/images/market-still-life.webp" width="1040" height="693" alt="" />
+    </section>
     <section>
-        <div class="section-heading"><div><h2>Freshly found</h2><p>New pieces from sellers worth knowing.</p></div><a href="/search">View all ↗</a></div>
-        @if (listings.Count > 0)
+        <div class="section-heading"><h2>@T("Latest listings","تازه‌ترین آگهی‌ها")</h2><a href="/search">@T("View all","مشاهده همه") <MarketIcon Name="arrow" /></a></div>
+        @if (Listings is { Count: > 0 })
         {
-            <div class="product-grid">@foreach (var listing in listings) { <ProductCard Listing="listing" CoverId="covers.GetValueOrDefault(listing.Id)" CoverLookupComplete="true" /> }</div>
+            <CardFavorites Ids="Listings.Select(x => x.Id)">
+                <div class="product-grid">@foreach (var listing in Listings) { <DiscoveryTile @key="listing.Id" Card="listing" /> }</div>
+            </CardFavorites>
         }
         else
         {
-            <div class="empty-state"><h2>Your next favourite thing is waiting</h2><p>New listings will appear here as sellers join Mimuk.</p><a class="text-link" href="/sell">Become one of our first sellers →</a></div>
+            <div class="empty-state"><p>@T("No listings yet.","هنوز آگهی‌ای منتشر نشده است.")</p><a class="text-link" href="/sell">@T("List an item","ثبت آگهی")</a></div>
         }
-    </section>
-
-    <section class="trust-strip" aria-label="Mimuk marketplace values">
-        <div class="trust-item"><span class="trust-icon">⌂</span><div><strong>Independent by nature</strong><span>Discover small shops and makers.</span></div></div>
-        <div class="trust-item"><span class="trust-icon">♡</span><div><strong>Buying with confidence</strong><span>Every order starts with Mimuk checkout.</span></div></div>
-        <div class="trust-item"><span class="trust-icon">✧</span><div><strong>Made for good finds</strong><span>Less noise, more things you’ll love.</span></div></div>
     </section>
 </div>
 
 @code {
-    private List<Listing> listings = [];
-    private Dictionary<Guid,Guid?> covers=[];
-    private List<CatalogCategory> categories = [];
-    private CmsBanner? banner;
+    [PersistentState] public List<DiscoveryCard>? Listings { get; set; }
+    [PersistentState] public List<HomeCategory>? Categories { get; set; }
+    [PersistentState] public CmsBanner? Banner { get; set; }
+    public sealed record HomeCategory(string Slug, string Name);
+    private CmsBanner? LocalBanner => Banner is not null &&
+        Banner.Locale == System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName
+        ? Banner : null;
 
     protected override async Task OnInitializedAsync()
     {
-        // Anonymous reads can outlive a circuit during a redirect after sign-out.
+        if (Listings is not null) return;
         await using var scope = Scopes.CreateAsyncScope();
-        var services = scope.ServiceProvider;
-        listings = await services.GetRequiredService<MarketplaceService>().BrowseListingsAsync();
-        if(listings.Count>0){var ids=listings.Select(x=>x.Id).ToArray();covers=await services.GetRequiredService<MimukDbContext>().ListingMedia.AsNoTracking().Where(x=>ids.Contains(x.ListingId)&&x.IsCover&&x.Asset.Status==MediaStatus.Approved).ToDictionaryAsync(x=>x.ListingId,x=>(Guid?)x.AssetId);}
-        categories = await services.GetRequiredService<MimukDbContext>().Categories.AsNoTracking().Where(x => x.IsActive && x.ParentId == null).OrderBy(x => x.SortOrder).Take(8).ToListAsync();
-        banner = await services.GetRequiredService<CmsService>().GetPublishedBannerAsync(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+        var db = scope.ServiceProvider.GetRequiredService<MimukDbContext>();
+        Categories = await db.Categories.AsNoTracking().Where(x => x.IsActive && x.ParentId == null)
+            .OrderBy(x => x.SortOrder).ThenByDescending(x => x.Children.Count(child => child.IsActive))
+            .ThenBy(x => x.Name).Select(x => new HomeCategory(x.Slug, x.Name)).ToListAsync();
+        Banner = await scope.ServiceProvider.GetRequiredService<CmsService>()
+            .GetPublishedBannerAsync(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+        Listings = await MarketplaceService.AvailableListings(db).AsNoTracking()
+            .OrderByDescending(x => x.CreatedAtUtc).ThenBy(x => x.Id).Take(24).Cards(db).ToListAsync();
     }
 }

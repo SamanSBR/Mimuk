@@ -6,12 +6,12 @@
 <PageTitle>@T("Notifications","اعلان‌ها") | Mimuk</PageTitle>
 <div class="page-wrap community">
     <h1 class="page-title">@T("Notifications","اعلان‌ها")</h1>
-    <button class="button" @onclick="() => Notices.ReadAsync()">@T("Mark all as read","خواندن همه")</button>
+    <button class="button" disabled="@(!items.Any(n => !n.Read))" @onclick="() => Notices.ReadAsync()">@T("Mark all as read","خواندن همه")</button>
     @if (Offline) { <p role="alert">@T("Could not load notifications.","بارگیری اعلان‌ها ناموفق بود.")</p> }
     else if (items.Count == 0) { <p>@T("No notifications yet.","هنوز اعلانی ندارید.")</p> }
     @foreach (var n in items)
     {
-        <article class="detail-panel notice" @key="n.Id">
+        <article class="detail-panel notice @(n.Read ? "" : "unread")" @key="n.Id">
             <a class="text-link" href="@Url(n)" @onclick:preventDefault @onclick="() => Open(n)">
                 @Title(n) · <bdi>@n.Resource.ToString("N")[..8]</bdi>
             </a>

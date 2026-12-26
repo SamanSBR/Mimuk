@@ -1,15 +1,19 @@
 @using static Mimuk.Web.Components.Shared.ChatView
 @inject SavedService Store
-<button class="button" disabled="@busy" aria-pressed="@(saved ? "true" : "false")" @onclick="Toggle">
-    @(saved ? T("♥ Remove favorite","♥ حذف از علاقه‌مندی‌ها") : T("♡ Add favorite","♡ افزودن به علاقه‌مندی‌ها"))
+<button class="button @(Compact ? "card-favorite" : "")" aria-label="@(Compact ? $"{Label} · {ItemTitle}" : Label)" title="@Label" disabled="@(busy || !RendererInfo.IsInteractive)" aria-pressed="@(saved ? "true" : "false")" @onclick="Toggle">
+    @if (Compact) { <MarketIcon Name="saved" /> } else { @Label }
 </button>
 @if (gone) { <p role="alert">@T("Listing unavailable","آگهی در دسترس نیست")</p> }
 @code {
     [Parameter] public Guid Id { get; set; }
+    [Parameter] public string? ItemTitle { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public bool Initial { get; set; }
+    private string Label => saved ? T("♥ Remove favorite","♥ حذف از علاقه‌مندی‌ها") : T("♡ Add favorite","♡ افزودن به علاقه‌مندی‌ها");
     private bool saved, gone, busy = true;
     protected override async Task OnInitializedAsync()
     {
-        saved = await Store.IsFavoriteAsync(Id);
+        saved = Compact ? Initial : await Store.IsFavoriteAsync(Id);
         busy = false;
     }
     private async Task Toggle()

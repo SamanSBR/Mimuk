@@ -1,15 +1,16 @@
+@using static Mimuk.Web.Components.Shared.ChatView
 @inject MarketplaceService Marketplace
 
 <section class="admin-card seller-orders">
     <div class="section-heading">
         <div>
-            <h2>Seller dashboard</h2>
-            <p>Buyer acceptance makes an order eligible for payout. Mimuk does not send payouts.</p>
+            <h2>@T("Seller dashboard","داشبورد فروشنده")</h2>
+            <p>@T("Buyer acceptance makes an order eligible for payout. Mimuk does not send payouts.","پس از تأیید خریدار، سفارش واجد شرایط تسویه است. میموک وجهی واریز نمی‌کند.")</p>
         </div>
-        <button class="button" disabled="@busy" @onclick="RefreshAsync">Refresh orders</button>
+        <button class="button" disabled="@busy" @onclick="RefreshAsync">@T("Refresh orders","به‌روزرسانی سفارش‌ها")</button>
     </div>
     <div class="form-actions">
-        <label for="order-filter">Order status</label>
+        <label for="order-filter">@T("Order status","وضعیت سفارش")</label>
         <select id="order-filter" class="form-control" disabled="@busy" @bind="filter" @bind:after="Reset">
             <option value="">All orders (@Orders.Count)</option>
             @foreach (var state in new[] { OrderStatus.AwaitingDelivery, OrderStatus.Delivered, OrderStatus.Completed })
@@ -19,31 +20,31 @@
         </select>
     </div>
     @if (notice is not null) { <p role="status">@notice</p> }
-    @if (!Filtered.Any()) { <p class="product-meta">No orders to show.</p> }
+    @if (!Filtered.Any()) { <p class="product-meta">@T("No orders to show.","سفارشی وجود ندارد.")</p> }
     else
     {
         <div class="table-wrap">
             <table class="admin-table">
-                <thead><tr><th>Listing</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th><th>Settlement</th><th>Action</th></tr></thead>
+                <thead><tr><th>@T("Listing","آگهی")</th><th>@T("Order","سفارش")</th><th>@T("Payment","پرداخت")</th><th>@T("Delivery","تحویل")</th><th>@T("Total","مبلغ کل")</th><th>@T("Settlement","تسویه")</th><th>@T("Action","اقدام")</th></tr></thead>
                 <tbody>
                 @foreach (var order in Filtered)
                 {
                     <tr @key="order.Id">
-                        <td data-label="Listing">
+                        <td data-label="@T("Listing","آگهی")">
                             @order.Listing?.Title
                             <small>Order <bdi>@(order.Id.ToString("N")[..8])</bdi></small>
                         </td>
-                        <td data-label="Order">@Label(order.Status)</td>
-                        <td data-label="Payment">@PaymentLabel(order)</td>
-                        <td data-label="Delivery">
+                        <td data-label="@T("Order","سفارش")">@Label(order.Status)</td>
+                        <td data-label="@T("Payment","پرداخت")">@PaymentLabel(order)</td>
+                        <td data-label="@T("Delivery","تحویل")">
                             @Label(order.DeliveryStatus)
                             @if (order.DeliveredAtUtc is { } delivered)
                             {
                                 <small><bdi>@UtcLabel(delivered)</bdi></small>
                             }
                         </td>
-                        <td data-label="Total"><bdi>@order.Total.ToString("N2") @order.Currency</bdi></td>
-                        <td data-label="Settlement">
+                        <td data-label="@T("Total","مبلغ کل")"><bdi>@order.Total.ToString("N2") @order.Currency</bdi></td>
+                        <td data-label="@T("Settlement","تسویه")">
                             @SettlementLabel(order.PayoutStatus)
                             @if (order.AcceptedAtUtc is { } accepted)
                             {
@@ -53,16 +54,16 @@
                         @if (order.Status == OrderStatus.AwaitingDelivery && order.PaymentStatus == PaymentStatus.Confirmed &&
                             order.PayoutStatus == SellerPayoutStatus.NotEligible && order.DisputeStatus == DisputeStatus.None)
                         {
-                            <td data-label="Action" class="delivery-action">
+                            <td data-label="@T("Action","اقدام")" class="delivery-action">
                                 @if (pending == order.Id)
                                 {
                                     <strong>Has the buyer received @order.Listing?.Title?</strong>
-                                    <button class="button primary" disabled="@busy" @onclick="() => DeliverAsync(order.Id)">Confirm delivery</button>
-                                    <button class="button" disabled="@busy" @onclick="Reset">Go back</button>
+                                    <button class="button primary" disabled="@busy" @onclick="() => DeliverAsync(order.Id)">@T("Confirm delivery","تأیید تحویل")</button>
+                                    <button class="button" disabled="@busy" @onclick="Reset">@T("Go back","بازگشت")</button>
                                 }
                                 else
                                 {
-                                    <button class="button" disabled="@busy" @onclick="() => pending = order.Id">Record delivery</button>
+                                    <button class="button" disabled="@busy" @onclick="() => pending = order.Id">@T("Record delivery","ثبت تحویل")</button>
                                 }
                             </td>
                         }
@@ -79,9 +80,9 @@
 </section>
 
 <section class="admin-card seller-orders" aria-labelledby="seller-disputes-title">
-    <h2 id="seller-disputes-title">Disputed orders</h2>
-    <p>Active disputes block delivery changes and seller payout eligibility until an administrator resolves them.</p>
-    @if (disputes.Count == 0) { <p class="product-meta">No disputes to show.</p> }
+    <h2 id="seller-disputes-title">@T("Disputed orders","سفارش‌های دارای اختلاف")</h2>
+    <p>@T("Active disputes block delivery changes and seller payout eligibility until an administrator resolves them.","تا زمان حل اختلاف توسط مدیر، تغییر وضعیت تحویل و تسویه فروشنده متوقف می‌شود.")</p>
+    @if (disputes.Count == 0) { <p class="product-meta">@T("No disputes to show.","اختلافی وجود ندارد.")</p> }
     @foreach (var dispute in disputes.Where(d => Focus == null || d.OrderId == Focus))
     {
         <article class="detail-panel">

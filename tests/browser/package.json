@@ -1,6 +1,9 @@
 {
   "name": "mimuk-browser-verification",
   "private": true,
-  "scripts": { "verify": "node verify.cjs" },
+  "scripts": {
+    "verify": "node verify.cjs",
+    "mission-3g": "node mission-3g.cjs"
+  },
   "devDependencies": { "playwright": "1.65.2" }
 }

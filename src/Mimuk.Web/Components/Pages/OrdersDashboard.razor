@@ -1,16 +1,18 @@
+@using static Mimuk.Web.Components.Shared.ChatView
 @page "/account/orders"
 @attribute [Authorize]
 @inject MarketplaceService Marketplace
 
 <PageTitle>My orders | Mimuk</PageTitle>
 <div class="page-wrap">
-    <h1 class="page-title">My Mimuk</h1>
-    <div class="section-heading"><div><h2>Your orders</h2><p>Payment, delivery, and order progress in one place.</p></div></div>
-    @if (orders.Count == 0) { <div class="empty-state"><h2>Your story starts with a good find</h2><p>Orders you place will appear here.</p><a class="button primary" href="/search">Discover listings</a></div> }
+    <h1 class="page-title">@T("My Mimuk","میموک من")</h1>
+    <nav class="account-shortcuts" aria-label="@T("Account","حساب کاربری")"><a href="/Identity/Account/Manage">@T("Account settings","تنظیمات حساب")</a><a href="/account/saved">@T("Saved items","ذخیره‌ها")</a></nav>
+    <div class="section-heading"><div><h2>@T("Your orders","سفارش‌های شما")</h2><p>@T("Payment, delivery, and order progress in one place.","پیگیری پرداخت و تحویل سفارش‌ها")</p></div></div>
+    @if (orders.Count == 0) { <div class="empty-state"><h2>@T("Your story starts with a good find","هنوز سفارشی ندارید")</h2><p>@T("Orders you place will appear here.","سفارش‌های شما اینجا نمایش داده می‌شوند.")</p><a class="button primary" href="/search">@T("Discover listings","مشاهده آگهی‌ها")</a></div> }
     else
     {
-        <div class="admin-card table-wrap"><table class="admin-table"><thead><tr><th>Item</th><th>Placed</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th></tr></thead><tbody>
-        @foreach (var order in orders) { <tr><td data-label="Item"><a class="text-link" href="/account/orders/@order.Id">@(order.Listing?.Title ?? "Order details")</a></td><td data-label="Placed">@order.CreatedAtUtc.ToLocalTime().ToString("d")</td><td data-label="Order"><span class="status-pill">@Label(order.Status)</span></td><td data-label="Payment">@PaymentLabel(order)</td><td data-label="Delivery">@Label(order.DeliveryStatus)</td><td data-label="Total">@order.Total.ToString("N2") @order.Currency</td></tr> }
+        <div class="admin-card table-wrap"><table class="admin-table"><thead><tr><th>@T("Item","کالا")</th><th>@T("Placed","تاریخ ثبت")</th><th>@T("Order","سفارش")</th><th>@T("Payment","پرداخت")</th><th>@T("Delivery","تحویل")</th><th>@T("Total","مبلغ کل")</th></tr></thead><tbody>
+        @foreach (var order in orders) { <tr><td data-label="@T("Item","کالا")"><a class="text-link" href="/account/orders/@order.Id">@(order.Listing?.Title ?? "Order details")</a></td><td data-label="@T("Placed","تاریخ ثبت")">@order.CreatedAtUtc.ToLocalTime().ToString("d")</td><td data-label="@T("Order","سفارش")"><span class="status-pill">@Label(order.Status)</span></td><td data-label="@T("Payment","پرداخت")">@PaymentLabel(order)</td><td data-label="@T("Delivery","تحویل")">@Label(order.DeliveryStatus)</td><td data-label="@T("Total","مبلغ کل")">@order.Total.ToString("N2") @order.Currency</td></tr> }
         </tbody></table></div>
     }
 </div>

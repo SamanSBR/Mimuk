@@ -1,3 +1,4 @@
+@using static Mimuk.Web.Components.Shared.ChatView
 @page "/account/orders/{Id:guid}"
 @attribute [Authorize]
 @inject MarketplaceService Marketplace
@@ -6,81 +7,81 @@
 
 <PageTitle>Order details | Mimuk</PageTitle>
 <div class="page-wrap">
-    <a class="text-link" href="/account/orders">All orders</a>
+    <a class="text-link" href="/account/orders">@T("All orders","همه سفارش‌ها")</a>
     @if (order is null)
     {
-        <p role="status">@(loading ? "Loading order…" : "Order unavailable.")</p>
+        <p role="status">@(loading ? T("Loading order…","در حال دریافت سفارش…") : T("Order unavailable.","سفارش در دسترس نیست."))</p>
     }
     else
     {
         <article class="detail-panel order-summary">
             <span class="status-pill">@Label(order.Status)</span>
             <h1>@order.Listing?.Title</h1>
-            <small>Order <bdi>@(order.Id.ToString("N")[..8])</bdi></small>
-            <div>Agreed price <strong><bdi>@order.Total.ToString("N2") @order.Currency</bdi></strong></div>
+            <small>@T("Order","سفارش") <bdi>@(order.Id.ToString("N")[..8])</bdi></small>
+            <div>@T("Agreed price","قیمت توافق‌شده") <strong><bdi>@order.Total.ToString("N2") @order.Currency</bdi></strong></div>
             @if (order.Status == OrderStatus.Created && order.PaymentStatus != PaymentStatus.Confirmed)
             {
-                <div>Payment deadline <bdi>@UtcLabel(order.ExpiresAtUtc)</bdi></div>
+                <div>@T("Payment deadline","مهلت پرداخت") <bdi>@UtcLabel(order.ExpiresAtUtc)</bdi></div>
             }
             @if (order.Status == OrderStatus.Created && remaining > TimeSpan.Zero)
             {
-                <strong role="timer">@((int)remaining.TotalMinutes):@remaining.Seconds.ToString("00") remaining</strong>
-                <p>This item is not reserved. Payment is simulated and no money will move.</p>
+                <strong role="timer"><bdi>@((int)remaining.TotalMinutes):@remaining.Seconds.ToString("00")</bdi> @T("remaining","باقی‌مانده")</strong>
+                <p>@T("This item is not reserved. Payment is simulated and no money will move.","این کالا رزرو نشده است. پرداخت آزمایشی است و پولی جابه‌جا نمی‌شود.")</p>
                 @if (confirmCancel)
                 {
-                    <strong>Cancel this order? This cannot be undone.</strong>
-                    <button class="button primary" disabled="@busy" @onclick="() => SubmitAsync(OrderAction.Cancel)">Confirm cancellation</button>
-                    <button class="button" disabled="@busy" @onclick="() => confirmCancel = false">Keep order</button>
+                    <strong>@T("Cancel this order? This cannot be undone.","سفارش لغو شود؟ این کار قابل بازگشت نیست.")</strong>
+                    <button class="button primary" disabled="@busy" @onclick="() => SubmitAsync(OrderAction.Cancel)">@T("Confirm cancellation","تأیید لغو")</button>
+                    <button class="button" disabled="@busy" @onclick="() => confirmCancel = false">@T("Keep order","نگه داشتن سفارش")</button>
                 }
                 else
                 {
-                    <button class="button primary" disabled="@busy" @onclick="() => SubmitAsync(OrderAction.Pay)">Confirm simulated payment</button>
-                    <button class="button" disabled="@busy" @onclick="() => confirmCancel = true">Cancel order</button>
+                    <button class="button primary" disabled="@busy" @onclick="() => SubmitAsync(OrderAction.Pay)">@T("Confirm simulated payment","تأیید پرداخت آزمایشی")</button>
+                    <button class="button" disabled="@busy" @onclick="() => confirmCancel = true">@T("Cancel order","لغو سفارش")</button>
                 }
             }
             else
             {
                 <p role="status">@(order.Status switch
                 {
-                    OrderStatus.Cancelled => "You cancelled this order. No payment was taken.",
-                    OrderStatus.Expired => "The payment window expired. Start a new order if the item is still available.",
-                    OrderStatus.Invalidated => "The listing changed or became unavailable. This order can no longer be paid.",
-                    OrderStatus.Refunded => $"Your full simulated refund of {order.Total:N2} {order.Currency} is confirmed. No real money moved.",
-                    OrderStatus.Created => "Checking order status…",
-                    _ => "Payment simulated successfully. No real money was processed."
+                    OrderStatus.Cancelled => T("You cancelled this order. No payment was taken.","سفارش را لغو کردید. پرداختی انجام نشد."),
+                    OrderStatus.Expired => T("The payment window expired. Start a new order if the item is still available.","مهلت پرداخت پایان یافته است. اگر کالا موجود است سفارش جدیدی ثبت کنید."),
+                    OrderStatus.Invalidated => T("The listing changed or became unavailable. This order can no longer be paid.","آگهی تغییر کرده یا در دسترس نیست. امکان پرداخت این سفارش وجود ندارد."),
+                    OrderStatus.Refunded => T($"Your full simulated refund of {order.Total:N2} {order.Currency} is confirmed. No real money moved.", $"بازپرداخت آزمایشی کامل به مبلغ {order.Total:N2} {order.Currency} تأیید شد. پولی جابه‌جا نشد."),
+                    OrderStatus.Created => T("Checking order status…","در حال بررسی وضعیت سفارش…"),
+                    _ => T("Payment simulated successfully. No real money was processed.","پرداخت آزمایشی موفق بود. پولی جابه‌جا نشد.")
                 })</p>
                 @if (order.Status == OrderStatus.AwaitingDelivery)
                 {
-                    <p>The seller will record delivery. You can accept once you have received the item.</p>
-                    <button class="button" disabled="@busy" @onclick="() => LoadAsync(Id)">Refresh status</button>
+                    <p>@T("The seller will record delivery. You can accept once you have received the item.","فروشنده تحویل را ثبت می‌کند. پس از دریافت کالا می‌توانید آن را تأیید کنید.")</p>
+                    <button class="button" disabled="@busy" @onclick="() => LoadAsync(Id)">@T("Refresh status","به‌روزرسانی وضعیت")</button>
                 }
                 @if (order.DeliveredAtUtc is { } delivered)
                 {
-                    <div>Seller recorded delivery <bdi>@UtcLabel(delivered)</bdi></div>
+                    <div>@T("Seller recorded delivery","ثبت تحویل توسط فروشنده") <bdi>@UtcLabel(delivered)</bdi></div>
                 }
                 @if (order.Status == OrderStatus.Delivered && order.PaymentStatus == PaymentStatus.Confirmed &&
                      order.DeliveryStatus == DeliveryStatus.Delivered && order.DisputeStatus == DisputeStatus.None &&
                      order.PayoutStatus == SellerPayoutStatus.NotEligible)
                 {
-                    <p>Only accept if you received the item. Acceptance completes your order and makes the seller eligible for payout. No money is transferred.</p>
+                    <p>@T("Only accept if you received the item. Acceptance completes your order and makes the seller eligible for payout. No money is transferred.","فقط پس از دریافت کالا تأیید کنید. با تأیید، سفارش تکمیل و فروشنده واجد شرایط تسویه می‌شود. پولی منتقل نمی‌شود.")</p>
                     @if (confirmAccept)
                     {
                         <strong>Confirm receipt of @order.Listing?.Title? You cannot undo acceptance.</strong>
-                        <button class="button primary" disabled="@busy" @onclick="() => SubmitAsync(OrderAction.Accept)">Confirm acceptance</button>
-                        <button class="button" disabled="@busy" @onclick="() => confirmAccept = false">Go back</button>
+                        <button class="button primary" disabled="@busy" @onclick="() => SubmitAsync(OrderAction.Accept)">@T("Confirm acceptance","تأیید دریافت")</button>
+                        <button class="button" disabled="@busy" @onclick="() => confirmAccept = false">@T("Go back","بازگشت")</button>
                     }
                     else
                     {
-                        <button class="button primary" disabled="@busy" @onclick="() => confirmAccept = true">Accept delivery</button>
+                        <button class="button primary" disabled="@busy" @onclick="() => confirmAccept = true">@T("Accept delivery","تأیید تحویل")</button>
                     }
                 }
                 @if (order.Status == OrderStatus.Completed)
                 {
                     @if (order.AcceptedAtUtc is { } accepted)
                     {
-                        <div>Accepted <bdi>@UtcLabel(accepted)</bdi></div>
+                        <div>@T("Accepted","تأیید دریافت") <bdi>@UtcLabel(accepted)</bdi></div>
                     }
-                    <p>Delivery accepted. Seller settlement status — @SettlementLabel(order.PayoutStatus). No payout was sent by Mimuk.</p>
+                    <p>@T("Delivery accepted. Seller settlement status","تحویل تأیید شد. وضعیت تسویه فروشنده") — @SettlementLabel(order.PayoutStatus). @T("No payout was sent by Mimuk.","میموک وجهی واریز نکرده است.")</p>
                     <ReviewForm OrderId="order.Id" SellerId="order.SellerId" @key="order.Id" />
                 }
                 @if (order.PaymentStatus == PaymentStatus.Confirmed && order.PayoutStatus == SellerPayoutStatus.NotEligible &&
@@ -89,24 +90,24 @@
                     @if (showDisputeForm)
                     {
                         <section class="admin-card" aria-label="Open a dispute">
-                            <h2>Open a dispute</h2>
-                            <p>This pauses delivery changes and seller payout eligibility until administrator review.</p>
-                            <label for="dispute-reason">Reason</label>
+                            <h2>@T("Open a dispute","ثبت اختلاف")</h2>
+                            <p>@T("This pauses delivery changes and seller payout eligibility until administrator review.","تا زمان بررسی مدیر، تغییر وضعیت تحویل و تسویه فروشنده متوقف می‌شود.")</p>
+                            <label for="dispute-reason">@T("Reason","دلیل")</label>
                             <InputSelect id="dispute-reason" class="form-control" @bind-Value="disputeReason">
-                                @foreach (var choice in Enum.GetValues<DisputeReason>()) { <option value="@choice">@choice</option> }
+                                @foreach (var choice in Enum.GetValues<DisputeReason>()) { <option value="@choice">@OrderLabels.Label(choice)</option> }
                             </InputSelect>
-                            <label for="dispute-explanation">Explanation</label>
+                            <label for="dispute-explanation">@T("Explanation","توضیحات")</label>
                             <InputTextArea id="dispute-explanation" class="form-control" @bind-Value="disputeExplanation" />
-                            <button class="button primary" disabled="@busy" @onclick="OpenDisputeAsync">Submit dispute</button>
-                            <button class="button" disabled="@busy" @onclick="() => showDisputeForm = false">Go back</button>
+                            <button class="button primary" disabled="@busy" @onclick="OpenDisputeAsync">@T("Submit dispute","ارسال اختلاف")</button>
+                            <button class="button" disabled="@busy" @onclick="() => showDisputeForm = false">@T("Go back","بازگشت")</button>
                         </section>
                     }
-                    else { <button class="button" disabled="@busy" @onclick="() => showDisputeForm = true">Open a dispute</button> }
+                    else { <button class="button" disabled="@busy" @onclick="() => showDisputeForm = true">@T("Open a dispute","ثبت اختلاف")</button> }
                 }
                 @if (disputes.Count > 0)
                 {
                     <section class="admin-card" aria-label="Dispute history">
-                        <h2>Dispute history</h2>
+                        <h2>@T("Dispute history","تاریخچه اختلاف")</h2>
                         @foreach (var dispute in disputes)
                         {
                             <article class="detail-panel">
@@ -123,7 +124,7 @@
                 }
                 @if (order.Status is OrderStatus.Cancelled or OrderStatus.Expired or OrderStatus.Invalidated)
                 {
-                    <a class="text-link" href="/search">Discover listings</a>
+                    <a class="text-link" href="/search">@T("Discover listings","مشاهده آگهی‌ها")</a>
                 }
             }
             @if (error is not null) { <p class="error-text" role="alert">@error</p> }
