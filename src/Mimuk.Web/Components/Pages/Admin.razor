@@ -36,13 +36,14 @@
 
         <section class="admin-card admin-section" id="listings">
             <h2>Listing review <span class="status-pill">@pendingListings.Count pending</span></h2>
+            @if (listingReviewError is not null) { <p class="error-text" role="alert">@listingReviewError</p> }
             @if (pendingListings.Count == 0) { <p class="product-meta">Nothing waiting for review.</p> }
             else
             {
                 <div class="table-wrap"><table class="admin-table"><thead><tr><th>Listing</th><th>Seller</th><th>Price</th><th>Action</th></tr></thead><tbody>
                 @foreach (var listing in pendingListings)
                 {
-                    <tr><td data-label="Listing">@listing.Title</td><td data-label="Seller">@listing.Seller?.StoreName</td><td data-label="Price">@listing.Price.ToString("N2") @listing.Currency</td><td data-label="Action"><button class="button primary small" @onclick="() => ApproveListingAsync(listing.Id)">Approve</button></td></tr>
+                    <tr><td data-label="Listing">@listing.Title</td><td data-label="Seller">@listing.Seller?.StoreName</td><td data-label="Price">@listing.Price.ToString("N2") @listing.Currency</td><td data-label="Action"><input class="form-control" @bind="rejectionReasons[listing.Id]" aria-label="Rejection reason" placeholder="Reason required to reject" /><button class="button primary small" @onclick="() => ApproveListingAsync(listing.Id)">Approve</button><button class="button small" @onclick="() => RejectListingAsync(listing.Id)">Reject</button></td></tr>
                 }
                 </tbody></table></div>
             }
@@ -98,12 +99,14 @@
     private List<MarketplaceOrder> recentOrders = [];
     private int publishedCount, orderCount, userCount, activeSellerCount;
     private decimal simulatedVolume;
-    private string? cmsMessage, cmsError, categoryMessage, categoryError;
+    private string? cmsMessage, cmsError, categoryMessage, categoryError, listingReviewError;
+    private readonly Dictionary<Guid, string> rejectionReasons = [];
 
     protected override async Task OnInitializedAsync()
     {
         banner = await Cms.GetBannerForEditingAsync("en") ?? banner;
         pendingListings = await Db.Listings.AsNoTracking().Include(x => x.Seller).Where(x => x.Status == ListingStatus.PendingReview).OrderBy(x => x.CreatedAtUtc).ToListAsync();
+        foreach (var listing in pendingListings) rejectionReasons[listing.Id] = "";
         pendingSellers = await Sellers.PendingAsync();
         recentOrders = await Db.Orders.AsNoTracking().Include(x => x.Listing).OrderByDescending(x => x.CreatedAtUtc).Take(20).ToListAsync();
         publishedCount = await Db.Listings.CountAsync(x => x.Status == ListingStatus.Published);
@@ -119,6 +122,15 @@
         catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException) { categoryError = ex.Message; }
     }
     private async Task ApproveListingAsync(Guid id) { await Listings.ReviewAsync(id, true); pendingListings = pendingListings.Where(x => x.Id != id).ToList(); publishedCount++; }
+    private async Task RejectListingAsync(Guid id)
+    {
+        try
+        {
+            await Listings.ReviewAsync(id, false, rejectionReasons.GetValueOrDefault(id));
+            pendingListings = pendingListings.Where(x => x.Id != id).ToList();
+        }
+        catch (DomainRuleException ex) { listingReviewError = ex.Message; }
+    }
     private async Task ApproveSellerAsync(Guid id) { await Sellers.ReviewAsync(id, true); pendingSellers = pendingSellers.Where(x => x.Id != id).ToList(); activeSellerCount++; }
     private async Task SaveBannerAsync()
     {

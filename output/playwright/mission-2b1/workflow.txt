@@ -1,0 +1,8 @@
+PASS draft saved and persisted; seller submitted for review
+PASS administrator rejected with reason; seller edited and resubmitted
+PASS administrator approved; buyer discovered and opened listing
+PASS homepage and search showed only the published lifecycle fixture
+PASS seller reserved and released; public search and direct route were hidden while reserved
+PASS buyer checkout marked listing sold; direct route became unavailable
+PASS seller archived second listing; public search and direct route were hidden
+PASS 64 responsive captures across 360, 390, 768, 1440 px, LTR/RTL, light/dark; no horizontal overflow

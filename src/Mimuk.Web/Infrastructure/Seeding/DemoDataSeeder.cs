@@ -121,7 +121,7 @@ public sealed class DemoDataSeeder(
         var categoryIds = categoryByName.Values.DistinctBy(x => x.Id).Select(x => x.Id).ToArray();
         var listingIds = new Guid[500];
         var listingData = new Listing[500];
-        var listingStatus = new[] { ListingStatus.Published, ListingStatus.Published, ListingStatus.Published, ListingStatus.Published, ListingStatus.PendingReview, ListingStatus.Draft, ListingStatus.Rejected, ListingStatus.Unpublished, ListingStatus.Sold };
+        var listingStatus = new[] { ListingStatus.Published, ListingStatus.Published, ListingStatus.Published, ListingStatus.Published, ListingStatus.PendingReview, ListingStatus.Draft, ListingStatus.Rejected, ListingStatus.Archived, ListingStatus.Sold, ListingStatus.Reserved };
         for (var i = 0; i < 500; i++)
         {
             var id = Id($"listing:{i}"); listingIds[i] = id;

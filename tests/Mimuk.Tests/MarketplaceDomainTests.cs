@@ -43,6 +43,59 @@ public sealed class MarketplaceDomainTests
     }
 
     [Fact]
+    public void Listing_lifecycle_allows_only_the_defined_transitions()
+    {
+        var listing = DraftListing();
+        listing.SubmitForReview();
+        Assert.Throws<DomainRuleException>(listing.Reserve);
+        listing.Reject("Add clearer condition details");
+        Assert.Equal("Add clearer condition details", listing.ModerationReason);
+        listing.UpdateDetails("Ceramic mug", "Hand-thrown stoneware.", "New", 25m, Guid.NewGuid());
+        listing.SubmitForReview();
+        listing.Approve();
+        listing.Reserve();
+        Assert.Throws<DomainRuleException>(listing.SubmitForReview);
+        listing.ReleaseReservation();
+        listing.Reserve();
+        listing.MarkSold();
+        Assert.Throws<DomainRuleException>(listing.ReleaseReservation);
+        Assert.Throws<DomainRuleException>(listing.Archive);
+        Assert.Equal(ListingStatus.Sold, listing.Status);
+
+        var archived = DraftListing();
+        archived.SubmitForReview();
+        archived.Archive();
+        Assert.Equal(ListingStatus.Archived, archived.Status);
+        Assert.Throws<DomainRuleException>(archived.SubmitForReview);
+        Assert.Throws<DomainRuleException>(archived.MarkSold);
+
+        var draftArchive = DraftListing();
+        draftArchive.Archive();
+        Assert.Equal(ListingStatus.Archived, draftArchive.Status);
+        var rejectedArchive = DraftListing();
+        rejectedArchive.SubmitForReview();
+        rejectedArchive.Reject("Needs changes");
+        rejectedArchive.Archive();
+        Assert.Equal(ListingStatus.Archived, rejectedArchive.Status);
+
+        var publishedEdit = DraftListing();
+        publishedEdit.SubmitForReview();
+        publishedEdit.Approve();
+        publishedEdit.UpdateDetails("Edited object", "Updated details", "Used", 19m, Guid.NewGuid());
+        Assert.Equal(ListingStatus.PendingReview, publishedEdit.Status);
+
+        var publishedSale = DraftListing();
+        publishedSale.SubmitForReview();
+        publishedSale.Approve();
+        publishedSale.MarkSold();
+        Assert.Equal(ListingStatus.Sold, publishedSale.Status);
+
+        var legacy = new Listing { Status = ListingStatus.Unpublished };
+        Assert.Throws<DomainRuleException>(legacy.SubmitForReview);
+        Assert.Throws<DomainRuleException>(legacy.Archive);
+    }
+
+    [Fact]
     public void Payment_confirmation_is_idempotent_and_does_not_make_payout_eligible()
     {
         var order = NewOrder();

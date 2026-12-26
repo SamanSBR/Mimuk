@@ -1,0 +1,514 @@
+[
+  {
+    "file": "seller-360-ltr-light.png",
+    "route": "/sell",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-390-ltr-light.png",
+    "route": "/sell",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-768-ltr-light.png",
+    "route": "/sell",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-1440-ltr-light.png",
+    "route": "/sell",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-360-ltr-dark.png",
+    "route": "/sell",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-390-ltr-dark.png",
+    "route": "/sell",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-768-ltr-dark.png",
+    "route": "/sell",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-1440-ltr-dark.png",
+    "route": "/sell",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-360-rtl-light.png",
+    "route": "/sell",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-390-rtl-light.png",
+    "route": "/sell",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-768-rtl-light.png",
+    "route": "/sell",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-1440-rtl-light.png",
+    "route": "/sell",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-360-rtl-dark.png",
+    "route": "/sell",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-390-rtl-dark.png",
+    "route": "/sell",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-768-rtl-dark.png",
+    "route": "/sell",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "seller-1440-rtl-dark.png",
+    "route": "/sell",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-360-ltr-light.png",
+    "route": "/admin",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-390-ltr-light.png",
+    "route": "/admin",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-768-ltr-light.png",
+    "route": "/admin",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-1440-ltr-light.png",
+    "route": "/admin",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-360-ltr-dark.png",
+    "route": "/admin",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-390-ltr-dark.png",
+    "route": "/admin",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-768-ltr-dark.png",
+    "route": "/admin",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-1440-ltr-dark.png",
+    "route": "/admin",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-360-rtl-light.png",
+    "route": "/admin",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-390-rtl-light.png",
+    "route": "/admin",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-768-rtl-light.png",
+    "route": "/admin",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-1440-rtl-light.png",
+    "route": "/admin",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-360-rtl-dark.png",
+    "route": "/admin",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-390-rtl-dark.png",
+    "route": "/admin",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-768-rtl-dark.png",
+    "route": "/admin",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "admin-1440-rtl-dark.png",
+    "route": "/admin",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-360-ltr-light.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-390-ltr-light.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-768-ltr-light.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-1440-ltr-light.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-360-ltr-dark.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-390-ltr-dark.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-768-ltr-dark.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-1440-ltr-dark.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-360-rtl-light.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-390-rtl-light.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-768-rtl-light.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-1440-rtl-light.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-360-rtl-dark.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-390-rtl-dark.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-768-rtl-dark.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "buyer-1440-rtl-dark.png",
+    "route": "/listing/a31802fc-061d-42ec-a237-d44e78981df1",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-360-ltr-light.png",
+    "route": "/search?q=my4m1afr",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-390-ltr-light.png",
+    "route": "/search?q=my4m1afr",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-768-ltr-light.png",
+    "route": "/search?q=my4m1afr",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-1440-ltr-light.png",
+    "route": "/search?q=my4m1afr",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-360-ltr-dark.png",
+    "route": "/search?q=my4m1afr",
+    "width": 360,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-390-ltr-dark.png",
+    "route": "/search?q=my4m1afr",
+    "width": 390,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-768-ltr-dark.png",
+    "route": "/search?q=my4m1afr",
+    "width": 768,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-1440-ltr-dark.png",
+    "route": "/search?q=my4m1afr",
+    "width": 1440,
+    "direction": "ltr",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-360-rtl-light.png",
+    "route": "/search?q=my4m1afr",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-390-rtl-light.png",
+    "route": "/search?q=my4m1afr",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-768-rtl-light.png",
+    "route": "/search?q=my4m1afr",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-1440-rtl-light.png",
+    "route": "/search?q=my4m1afr",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "light",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-360-rtl-dark.png",
+    "route": "/search?q=my4m1afr",
+    "width": 360,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-390-rtl-dark.png",
+    "route": "/search?q=my4m1afr",
+    "width": 390,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-768-rtl-dark.png",
+    "route": "/search?q=my4m1afr",
+    "width": 768,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  },
+  {
+    "file": "search-1440-rtl-dark.png",
+    "route": "/search?q=my4m1afr",
+    "width": 1440,
+    "direction": "rtl",
+    "theme": "dark",
+    "horizontalOverflow": false
+  }
+]

@@ -37,7 +37,30 @@
         </section>
         @foreach (var listing in managedListings)
         {
-            <details class="listing-photo-panel" @key="listing.Id">
+            <section class="form-card" @key="listing.Id">
+                <div class="section-heading"><div><h2>@listing.Title</h2><p>@listing.Status · @listing.Price.ToString("N2") @listing.Currency</p></div></div>
+                @if (listing.ModerationReason is not null) { <p class="error-text">Review note: @listing.ModerationReason</p> }
+                <div class="form-actions">
+                    @if (listing.Status is ListingStatus.Draft or ListingStatus.Rejected) { <button class="button primary" @onclick="() => ManageListingAsync(listing, ListingActions.Submit)">Submit for review</button> }
+                    @if (listing.Status == ListingStatus.Published) { <button class="button" @onclick="() => ManageListingAsync(listing, ListingActions.Reserve)">Reserve</button> }
+                    @if (listing.Status == ListingStatus.Reserved) { <button class="button" @onclick="() => ManageListingAsync(listing, ListingActions.Release)">Make available</button><button class="button primary" @onclick="() => ManageListingAsync(listing, ListingActions.Sold)">Mark sold</button> }
+                    @if (listing.Status is ListingStatus.Published or ListingStatus.PendingReview or ListingStatus.Draft or ListingStatus.Rejected or ListingStatus.Reserved) { <button class="button" @onclick="() => ManageListingAsync(listing, ListingActions.Archive)">Archive</button> }
+                    @if (listing.Status is ListingStatus.Draft or ListingStatus.Rejected or ListingStatus.Published) { <button class="button" @onclick="() => BeginEdit(listing)">Edit details</button> }
+                </div>
+                @if (editingId == listing.Id)
+                {
+                    <EditForm Model="editDraft" OnValidSubmit="SaveEditAsync" class="form-card">
+                        <DataAnnotationsValidator />
+                        <label>Title</label><InputText class="form-control" @bind-Value="editDraft.Title" />
+                        <label>Description</label><InputTextArea class="form-control" @bind-Value="editDraft.Description" />
+                        <label>Category</label><InputSelect class="form-control" @bind-Value="editDraft.CategoryId"><option value="@Guid.Empty">Choose a category</option>@foreach (var category in categories) { <option value="@category.Id">@category.Name</option> }</InputSelect>
+                        <label>Condition</label><InputText class="form-control" @bind-Value="editDraft.Condition" />
+                        <label>Price (EUR)</label><InputNumber class="form-control" @bind-Value="editDraft.Price" />
+                        <div class="form-actions"><button class="button" type="button" @onclick="() => editingId = null">Cancel</button><button class="button primary" type="submit">Save and send to review</button></div>
+                    </EditForm>
+                }
+            </section>
+            <details class="listing-photo-panel">
                 <summary>@listing.Title <span class="status-pill">@listing.Status</span></summary>
                 <ListingImageManager ListingId="listing.Id" Title="@listing.Title" />
             </details>
@@ -70,7 +93,7 @@
             <ValidationSummary />
             <p class="product-meta">Add and manage up to 10 photos after the listing is saved.</p>
             <div class="callout">Auctions and negotiated offers are planned for a later phase. Mimuk currently supports fixed-price listings.</div>
-            <div class="form-actions"><button class="button primary" type="submit" disabled="@uploading">Submit for approval</button></div>
+            <div class="form-actions"><button class="button" type="button" @onclick="SaveDraftAsync" disabled="@uploading">Save draft</button><button class="button primary" type="submit" disabled="@uploading">Submit for approval</button></div>
             @if (message is not null) { <p class="success-text" role="status">@message</p> }
             @if (error is not null) { <p class="error-text" role="alert">@error</p> }
         </EditForm>
@@ -78,6 +101,7 @@
 </div>
 
 @code {
+    private static class ListingActions { public const string Submit = "submit", Reserve = "reserve", Release = "release", Sold = "sold", Archive = "archive"; }
     private SellerProfile? seller;
     private bool uploading;
     private sealed record Photo(Guid ListingId, Guid AssetId, string Title);
@@ -103,6 +127,8 @@
     private List<Listing> managedListings = [];
     private SellerApplication application = new();
     private ListingDraft draft = new();
+    private ListingDraft editDraft = new();
+    private Guid? editingId;
     private string? message;
     private string? error;
     protected override async Task OnInitializedAsync()
@@ -142,6 +168,50 @@
             draft = new ListingDraft();
         }
         catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or InvalidDataException or IOException) { error = ex.Message; uploading = false; }
+    }
+
+    private async Task SaveDraftAsync()
+    {
+        try
+        {
+            var listing = await Listings.SaveDraftAsync(new Listing { CategoryId = draft.CategoryId, Title = draft.Title, Description = draft.Description, Condition = draft.Condition, Price = draft.Price, Currency = "EUR" });
+            managedListings.Insert(0, listing);
+            message = "Draft saved. You can add photos and submit it for review when ready.";
+            draft = new ListingDraft();
+        }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException) { error = ex.Message; }
+    }
+
+    private void BeginEdit(Listing listing)
+    {
+        editingId = listing.Id;
+        editDraft = new ListingDraft { Title = listing.Title, Description = listing.Description, Condition = listing.Condition, Price = listing.Price, CategoryId = listing.CategoryId };
+    }
+
+    private async Task SaveEditAsync()
+    {
+        if (editingId is not Guid id) return;
+        try
+        {
+            await Listings.UpdateAsync(id, editDraft.Title, editDraft.Description, editDraft.Condition, editDraft.Price, editDraft.CategoryId, submit: true);
+            var index = managedListings.FindIndex(x => x.Id == id);
+            if (index >= 0) managedListings[index] = await Db.Listings.AsNoTracking().SingleAsync(x => x.Id == id);
+            editingId = null;
+            message = "Listing saved and sent to review.";
+        }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or KeyNotFoundException) { error = ex.Message; }
+    }
+
+    private async Task ManageListingAsync(Listing listing, string action)
+    {
+        try
+        {
+            await Listings.ManageAsync(listing.Id, action);
+            var updated = await Db.Listings.AsNoTracking().SingleAsync(x => x.Id == listing.Id);
+            var index = managedListings.FindIndex(x => x.Id == listing.Id);
+            if (index >= 0) managedListings[index] = updated;
+        }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or KeyNotFoundException) { error = ex.Message; }
     }
 
     private sealed class SellerApplication

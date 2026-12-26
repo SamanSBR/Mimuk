@@ -187,6 +187,13 @@ public sealed partial class PostgresTests
             Assert.True((await db.ListingMedia.AsNoTracking().SingleAsync(x=>x.AssetId==replacement.Id)).IsCover);
             await Assert.ThrowsAsync<DomainRuleException>(() => admin.ModerateAsync(first.Id, true, null));
 
+            listing.Status = ListingStatus.Reserved;
+            await db.SaveChangesAsync();
+            await Hidden(replacement.Id);
+            listing.Status = ListingStatus.Published;
+            await db.SaveChangesAsync();
+            await Visible(replacement.Id);
+
             // Force a real transaction failure after variant writes.
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE media_audit ADD CONSTRAINT fail_upload CHECK (\"Action\" <> 'Uploaded') NOT VALID");
             await Assert.ThrowsAsync<DbUpdateException>(() => Upload(seller));

@@ -81,6 +81,35 @@ public sealed class ApplicationWorkflowTests
     }
 
     [Fact]
+    public async Task Listing_lifecycle_service_enforces_owner_and_admin_boundaries()
+    {
+        await using var db = CreateDb();
+        var sellerId = Guid.NewGuid();
+        var category = new CatalogCategory { Name = "Objects", Slug = "objects" };
+        var listing = new Listing
+        {
+            Seller = new SellerProfile { UserId = sellerId, StoreName = "Owner", Status = SellerStatus.Approved },
+            Category = category, Title = "Vase", Description = "Stoneware", Condition = "New", Price = 20,
+            Status = ListingStatus.PendingReview
+        };
+        db.Add(listing);
+        await db.SaveChangesAsync();
+        var actor = new FakeActor(Guid.NewGuid());
+        var service = new ListingService(db, actor);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.ManageAsync(listing.Id, "archive"));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.UpdateAsync(listing.Id, "Changed", "Text", "New", 30, category.Id, true));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ReviewAsync(listing.Id, true));
+
+        actor.UserId = sellerId;
+        await Assert.ThrowsAsync<DomainRuleException>(() => service.ManageAsync(listing.Id, "reserve"));
+        await Assert.ThrowsAsync<DomainRuleException>(() => service.ManageAsync(listing.Id, "unknown"));
+        actor.IsAdministrator = true;
+        await service.ReviewAsync(listing.Id, false, "Please clarify the description.");
+        Assert.Equal(ListingStatus.Rejected, (await db.Listings.SingleAsync()).Status);
+        Assert.Equal("Please clarify the description.", (await db.Listings.SingleAsync()).ModerationReason);
+    }
+
+    [Fact]
     public async Task Cms_published_banner_is_readable_without_admin_session_and_rejects_external_link()
     {
         await using var db = CreateDb();
@@ -120,6 +149,8 @@ public sealed class ApplicationWorkflowTests
         var order = await service.CreateOrderAsync(listing.Id);
 
         var first = await service.PayAsync(order.Id, "retryable-payment-key-1");
+        Assert.Equal(ListingStatus.Published, (await db.Listings.SingleAsync()).Status);
+        Assert.Equal(PaymentStatus.Failed, first.Status);
         provider.Confirmed = true;
         var second = await service.PayAsync(order.Id, "retryable-payment-key-2");
 
@@ -127,6 +158,7 @@ public sealed class ApplicationWorkflowTests
         Assert.Equal(PaymentStatus.Confirmed, second.Status);
         Assert.Equal(2, await db.Payments.CountAsync());
         Assert.Single(await db.FinancialEvents.ToListAsync());
+        Assert.Equal(ListingStatus.Sold, (await db.Listings.SingleAsync()).Status);
     }
 
     [Fact]

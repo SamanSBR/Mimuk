@@ -1,7 +1,9 @@
 namespace Mimuk.Web.Modules.Marketplace;
 
 public enum SellingMethod { FixedPrice, Auction, NegotiatedOffer }
-public enum ListingStatus { Draft, PendingReview, Published, Rejected, Unpublished, Sold }
+// Keep existing numeric values stable for persisted rows. Unpublished is retained
+// as a legacy value; new seller actions use Archived.
+public enum ListingStatus { Draft, PendingReview, Published, Rejected, Unpublished, Sold, Reserved, Archived }
 public enum OrderStatus { Created, AwaitingDelivery, Delivered, Completed, Cancelled }
 public enum PaymentStatus { Pending, Confirmed, Failed, Refunded }
 public enum DeliveryStatus { NotStarted, AwaitingSeller, InTransit, Delivered, Accepted }

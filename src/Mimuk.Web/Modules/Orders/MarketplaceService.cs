@@ -73,13 +73,17 @@ public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, I
             throw new DomainRuleException("Payment idempotency key must be between 16 and 128 characters.");
 
         await using var transaction = await LockOrderAsync(orderId, cancellationToken);
-        if (transaction is not null)
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT pg_advisory_xact_lock(2, hashtext({idempotencyKey}))", cancellationToken);
         var order = await db.Orders.SingleOrDefaultAsync(x => x.Id == orderId, cancellationToken)
             ?? throw new KeyNotFoundException("Order was not found.");
         // A Blazor circuit can retain an entity across requests made from other tabs.
         if (transaction is not null) await db.Entry(order).ReloadAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(3, hashtext({order.ListingId.ToString()}))", cancellationToken);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(2, hashtext({idempotencyKey}))", cancellationToken);
+        }
         if (order.BuyerId != await actor.GetUserIdAsync()) throw new UnauthorizedAccessException("Only the buyer can pay this order.");
 
         var priorKey = await db.Payments.Include(x => x.Order)
@@ -95,6 +99,12 @@ public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, I
         if (order.Status != OrderStatus.Created || order.PaymentStatus != PaymentStatus.Pending)
             throw new DomainRuleException("Order is not awaiting payment.");
 
+        var listing = await db.Listings.SingleOrDefaultAsync(x => x.Id == order.ListingId, cancellationToken)
+            ?? throw new KeyNotFoundException("Listing was not found.");
+        if (transaction is not null) await db.Entry(listing).ReloadAsync(cancellationToken);
+        if (listing.Status != ListingStatus.Published)
+            throw new DomainRuleException("This listing is no longer available for purchase.");
+
         var providerResult = await paymentProvider.ConfirmAsync(order.Id, order.Total, order.Currency, idempotencyKey, cancellationToken);
         var payment = new PaymentRecord
         {
@@ -109,6 +119,7 @@ public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, I
         if (providerResult.Confirmed)
         {
             order.ConfirmPayment();
+            listing.MarkSold();
             db.FinancialEvents.Add(new FinancialEvent
             {
                 OrderId = order.Id,

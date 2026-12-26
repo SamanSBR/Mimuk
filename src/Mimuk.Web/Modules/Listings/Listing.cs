@@ -49,4 +49,48 @@ public sealed class Listing
         Status = ListingStatus.Rejected;
         ModerationReason = reason.Trim();
     }
+
+    public void UpdateDetails(string title, string description, string condition, decimal price, Guid categoryId)
+    {
+        if (Status is not (ListingStatus.Draft or ListingStatus.Rejected or ListingStatus.Published))
+            throw new DomainRuleException("This listing cannot be edited in its current state.");
+        if (string.IsNullOrWhiteSpace(title) || title.Length > 180 || string.IsNullOrWhiteSpace(description) || description.Length > 5000)
+            throw new DomainRuleException("A title and description are required.");
+        if (string.IsNullOrWhiteSpace(condition) || condition.Length > 120)
+            throw new DomainRuleException("A condition is required.");
+        if (price <= 0) throw new DomainRuleException("Listing price must be greater than zero.");
+        Title = title.Trim();
+        Description = description.Trim();
+        Condition = condition.Trim();
+        Price = price;
+        CategoryId = categoryId;
+        if (Status == ListingStatus.Published) Status = ListingStatus.PendingReview;
+        ModerationReason = null;
+    }
+
+    public void Reserve()
+    {
+        if (Status != ListingStatus.Published) throw new DomainRuleException("Only published listings can be reserved.");
+        Status = ListingStatus.Reserved;
+    }
+
+    public void ReleaseReservation()
+    {
+        if (Status != ListingStatus.Reserved) throw new DomainRuleException("Only reserved listings can be made available.");
+        Status = ListingStatus.Published;
+    }
+
+    public void MarkSold()
+    {
+        if (Status is not (ListingStatus.Published or ListingStatus.Reserved))
+            throw new DomainRuleException("Only an available listing can be marked sold.");
+        Status = ListingStatus.Sold;
+    }
+
+    public void Archive()
+    {
+        if (Status is ListingStatus.Sold or ListingStatus.Archived or ListingStatus.Unpublished)
+            throw new DomainRuleException("This listing is already closed.");
+        Status = ListingStatus.Archived;
+    }
 }
