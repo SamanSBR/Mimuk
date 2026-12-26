@@ -64,7 +64,9 @@ Implemented routes are `/`, `/search`, `/listing/{guid}`, `/sell`, `/admin`, `/a
 
 After simulated payment the seller can record delivery on `/sell`. The buyer confirms receipt in order details. Acceptance completes the order and grants seller payout eligibility. No funds are transferred. See [the upgrade notes](docs/mission-2d.md#upgrade-and-legacy-orders) before upgrading an existing database.
 
-There is no cart, address management, customer profile editor, seller public profile, payment history page, media library, email delivery, dispute handling, shipment tracking, or seller payout integration. Auctions and negotiated offers are modeled as enum values but are not available in the workflow. Production deployment and administrator provisioning remain operator tasks.
+Buyers can dispute paid orders awaiting delivery or acceptance. Sellers can respond and administrators can dismiss a dispute or approve a full simulated refund. Refunds use the durable payment-operation and reconciliation boundary; an order is marked refunded only after provider confirmation. Refunds preserve the original payment and block payout eligibility. See [Mission 2E recovery notes](docs/mission-2e-recovery.md).
+
+There is no cart, address management, customer profile editor, seller public profile, payment history page, media library, email delivery, shipment tracking, or seller payout integration. Auctions and negotiated offers are modeled as enum values but are not available in the workflow. Production deployment and administrator provisioning remain operator tasks.
 
 Outside Development the host requires an explicit connection string and refuses a database containing the deterministic demo account IDs. Demo seeding also refuses to assign roles to unrelated accounts using demo email addresses.
 

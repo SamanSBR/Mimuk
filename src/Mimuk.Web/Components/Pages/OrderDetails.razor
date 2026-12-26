@@ -18,7 +18,7 @@
             <h1>@order.Listing?.Title</h1>
             <small>Order <bdi>@(order.Id.ToString("N")[..8])</bdi></small>
             <div>Agreed price <strong><bdi>@order.Total.ToString("N2") @order.Currency</bdi></strong></div>
-            @if (order.PaymentStatus != PaymentStatus.Confirmed)
+            @if (order.Status == OrderStatus.Created && order.PaymentStatus != PaymentStatus.Confirmed)
             {
                 <div>Payment deadline <bdi>@UtcLabel(order.ExpiresAtUtc)</bdi></div>
             }
@@ -45,6 +45,7 @@
                     OrderStatus.Cancelled => "You cancelled this order. No payment was taken.",
                     OrderStatus.Expired => "The payment window expired. Start a new order if the item is still available.",
                     OrderStatus.Invalidated => "The listing changed or became unavailable. This order can no longer be paid.",
+                    OrderStatus.Refunded => $"Your full simulated refund of {order.Total:N2} {order.Currency} is confirmed. No real money moved.",
                     OrderStatus.Created => "Checking order status…",
                     _ => "Payment simulated successfully. No real money was processed."
                 })</p>
@@ -81,6 +82,44 @@
                     }
                     <p>Delivery accepted. Seller settlement status — @SettlementLabel(order.PayoutStatus). No payout was sent by Mimuk.</p>
                 }
+                @if (order.PaymentStatus == PaymentStatus.Confirmed && order.PayoutStatus == SellerPayoutStatus.NotEligible &&
+                    order.Status is OrderStatus.AwaitingDelivery or OrderStatus.Delivered && order.DisputeStatus == DisputeStatus.None)
+                {
+                    @if (showDisputeForm)
+                    {
+                        <section class="admin-card" aria-label="Open a dispute">
+                            <h2>Open a dispute</h2>
+                            <p>This pauses delivery changes and seller payout eligibility until administrator review.</p>
+                            <label for="dispute-reason">Reason</label>
+                            <InputSelect id="dispute-reason" class="form-control" @bind-Value="disputeReason">
+                                @foreach (var choice in Enum.GetValues<DisputeReason>()) { <option value="@choice">@choice</option> }
+                            </InputSelect>
+                            <label for="dispute-explanation">Explanation</label>
+                            <InputTextArea id="dispute-explanation" class="form-control" @bind-Value="disputeExplanation" />
+                            <button class="button primary" disabled="@busy" @onclick="OpenDisputeAsync">Submit dispute</button>
+                            <button class="button" disabled="@busy" @onclick="() => showDisputeForm = false">Go back</button>
+                        </section>
+                    }
+                    else { <button class="button" disabled="@busy" @onclick="() => showDisputeForm = true">Open a dispute</button> }
+                }
+                @if (disputes.Count > 0)
+                {
+                    <section class="admin-card" aria-label="Dispute history">
+                        <h2>Dispute history</h2>
+                        @foreach (var dispute in disputes)
+                        {
+                            <article class="detail-panel">
+                                <h3>@OrderLabels.Label(dispute.Reason) · @OrderLabels.Label(dispute.Status)</h3>
+                                <ul>@foreach (var message in dispute.Messages.OrderBy(x => x.CreatedAtUtc))
+                                { <li><b>@message.Role</b> · <bdi>@message.CreatedAtUtc.ToLocalTime().ToString("g")</bdi>: @message.Explanation</li> }</ul>
+                                @if (dispute.Status == OrderDisputeStatus.RefundPending) { <p role="status">The refund is being verified. The order remains protected until the provider confirms it.</p> }
+                                @if (dispute.Status == OrderDisputeStatus.NeedsReview) { <p role="status">The refund provider needs additional review. The order is not marked refunded.</p> }
+                                @if (dispute.Status == OrderDisputeStatus.Refunded) { <p class="success-text">Refund confirmed: <bdi>@order.Total.ToString("N2") @order.Currency</bdi>.</p> }
+                                @if (dispute.ResolutionReason is not null) { <p>Administrator resolution: @dispute.ResolutionReason</p> }
+                            </article>
+                        }
+                    </section>
+                }
                 @if (order.Status is OrderStatus.Cancelled or OrderStatus.Expired or OrderStatus.Invalidated)
                 {
                     <a class="text-link" href="/search">Discover listings</a>
@@ -94,8 +133,11 @@
 @code {
     [Parameter] public Guid Id { get; set; }
     private MarketplaceOrder? order;
+    private List<OrderDispute> disputes = [];
+    private DisputeReason disputeReason = DisputeReason.NotReceived;
+    private string disputeExplanation = "";
     private enum OrderAction { Pay, Cancel, Accept }
-    private bool loading, busy, confirmCancel, confirmAccept, disposed;
+    private bool loading, busy, confirmCancel, confirmAccept, showDisputeForm, disposed;
     private string? error;
     private TimeSpan remaining;
     private PeriodicTimer? timer;
@@ -116,11 +158,29 @@
         if (disposed || id != Id) return;
         loading = false;
         order = result;
+        disputes = order is null ? [] : await Marketplace.BuyerDisputesAsync(id);
         timer?.Dispose();
         if (order?.Status != OrderStatus.Created) return;
         remaining = order.ExpiresAtUtc - Clock.GetUtcNow();
         timer = new PeriodicTimer(TimeSpan.FromSeconds(1), Clock);
         _ = CountdownAsync(timer, order);
+    }
+
+    private async Task OpenDisputeAsync()
+    {
+        if (busy || order is null) return;
+        busy = true;
+        error = null;
+        try
+        {
+            await Marketplace.OpenDisputeAsync(order.Id, disputeReason, disputeExplanation);
+            showDisputeForm = false;
+            disputeExplanation = "";
+            await LoadAsync(order.Id);
+        }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException)
+        { error = ex.Message; }
+        finally { busy = false; }
     }
 
     private async Task CountdownAsync(PeriodicTimer ticks, MarketplaceOrder current)

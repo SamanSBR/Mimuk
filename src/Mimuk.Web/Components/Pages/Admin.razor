@@ -11,7 +11,7 @@
 <PageTitle>Admin studio | Mimuk</PageTitle>
 <div class="page-wrap admin-layout">
     <aside class="admin-sidebar" aria-label="Administration navigation">
-        <a class="active" href="/admin">Overview</a><a href="/admin#catalog">Catalog</a><a href="/admin#listings">Listing review</a><a href="/admin#sellers">Seller review</a><a href="/admin#cms">Homepage CMS</a><a href="/admin#orders">Orders</a><a href="/admin/media">Media</a>
+        <a class="active" href="/admin">Overview</a><a href="/admin#catalog">Catalog</a><a href="/admin#listings">Listing review</a><a href="/admin#sellers">Seller review</a><a href="/admin#disputes">Disputes</a><a href="/admin#cms">Homepage CMS</a><a href="/admin#orders">Orders</a><a href="/admin/media">Media</a>
     </aside>
     <section class="admin-content">
         <div class="section-heading"><div><span class="eyebrow">Mimuk operations</span><h1 class="page-title">Admin studio</h1><p>Keep the marketplace considered, clear, and moving.</p></div><span class="status-pill">Administrator</span></div>
@@ -30,10 +30,46 @@
             <EditForm Model="categoryDraft" OnValidSubmit="CreateCategoryAsync" class="inline-form">
                 <InputText class="form-control" @bind-Value="categoryDraft.Name" placeholder="Category name" aria-label="Category name" />
                 <InputText class="form-control" @bind-Value="categoryDraft.Slug" placeholder="url-slug" aria-label="Category slug" />
-                <button class="button primary" type="submit">Add category</button>
+                <button class="button primary" type="submit" disabled="@(!dashboardReady)">Add category</button>
             </EditForm>
             @if (categoryMessage is not null) { <p class="success-text">@categoryMessage</p> }
             @if (categoryError is not null) { <p class="error-text">@categoryError</p> }
+        </section>
+
+        <section class="admin-card admin-section" id="disputes">
+            <h2>Dispute review</h2>
+            @if (adminDisputes.Count == 0) { <p class="product-meta">No disputes on record.</p> }
+            @foreach (var dispute in adminDisputes)
+            {
+                <article class="detail-panel">
+                    <h3>@dispute.Order?.Listing?.Title · @OrderLabels.Label(dispute.Reason) · @OrderLabels.Label(dispute.Status)</h3>
+                    <p>Order <bdi>@dispute.OrderId</bdi> · @dispute.Order?.Status · payment @dispute.Order?.PaymentStatus · delivery @dispute.Order?.DeliveryStatus</p>
+                    <p>Agreed price <bdi>@dispute.Order?.Total.ToString("N2") @dispute.Order?.Currency</bdi>. Settlement: @dispute.Order?.PayoutStatus.</p>
+                    <ul>
+                        @foreach (var message in dispute.Messages.OrderBy(x => x.CreatedAtUtc))
+                        { <li><b>@message.Role</b> · <bdi>@message.CreatedAtUtc.ToString("u")</bdi>: @message.Explanation</li> }
+                    </ul>
+                    @if (dispute.ResolutionReason is not null) { <p>Resolution reason: @dispute.ResolutionReason</p> }
+                    @if (dispute.Status is OrderDisputeStatus.Open or OrderDisputeStatus.NeedsReview)
+                    {
+                        <label for="@($"dispute-resolution-{dispute.Id}")">Administrator reason</label>
+                        <textarea id="@($"dispute-resolution-{dispute.Id}")" class="form-control" value="@disputeReasons.GetValueOrDefault(dispute.Id)" @oninput="e => disputeReasons[dispute.Id] = e.Value?.ToString() ?? string.Empty"></textarea>
+                        @if (confirmDispute is { } confirmation && confirmation.Id == dispute.Id)
+                        {
+                            <strong>@(confirmation.Refund ? "Confirm full simulated refund? The order becomes terminal after provider confirmation." : "Dismiss this dispute and restore normal order processing?")</strong>
+                            <button class="button primary" disabled="@resolvingDispute" @onclick="() => ResolveDisputeAsync(dispute.Id, confirmation.Refund)">Confirm resolution</button>
+                            <button class="button" @onclick="() => confirmDispute = null">Go back</button>
+                        }
+                        else
+                        {
+                            <button class="button primary" disabled="@resolvingDispute" @onclick="() => confirmDispute = (dispute.Id, true)">Approve full refund</button>
+                            <button class="button" disabled="@resolvingDispute" @onclick="() => confirmDispute = (dispute.Id, false)">Dismiss dispute</button>
+                        }
+                    }
+                    else if (dispute.Status == OrderDisputeStatus.RefundPending)
+                    { <p role="status">Refund result pending reconciliation. The original order state remains protected.</p> }
+                </article>
+            }
         </section>
 
         <section class="admin-card admin-section" id="listings">
@@ -84,6 +120,14 @@
                 }
                 </tbody></table></div>
             }
+            @if (openRefunds.Count > 0)
+            {
+                <h3>Refund operations</h3>
+                <div class="table-wrap"><table class="admin-table"><thead><tr><th>Order</th><th>Provider state</th><th>Original amount</th><th>Attempts</th><th>Audit entries</th></tr></thead><tbody>
+                @foreach (var refund in openRefunds)
+                { <tr><td data-label="Order"><bdi>@refund.OrderId.ToString("N")[..8]</bdi></td><td data-label="Provider state">@refund.Status</td><td data-label="Original amount"><bdi>@refund.Amount.ToString("N2") @refund.Currency</bdi></td><td data-label="Attempts">@refund.AttemptCount</td><td data-label="Audit entries">@refundAuditCount.GetValueOrDefault(refund.Id)</td></tr> }
+                </tbody></table></div>
+            }
         </section>
 
         <section class="admin-card admin-section" id="cms">
@@ -120,7 +164,14 @@
     private string? reconciliationMessage;
     private bool reconciling;
     private List<PaymentRecord> openPayments = [];
+    private List<RefundOperation> openRefunds = [];
+    private List<OrderDispute> adminDisputes = [];
+    private readonly Dictionary<Guid, string> disputeReasons = [];
+    private (Guid Id, bool Refund)? confirmDispute;
+    private bool resolvingDispute;
+    private bool dashboardReady;
     private readonly Dictionary<Guid, int> paymentAuditCount = [];
+    private readonly Dictionary<Guid, int> refundAuditCount = [];
     private readonly Dictionary<Guid, string> rejectionReasons = [];
 
     protected override async Task OnInitializedAsync()
@@ -136,6 +187,8 @@
         activeSellerCount = await Db.Sellers.CountAsync(x => x.Status == SellerStatus.Approved);
         simulatedVolume = await Db.Payments.Where(x => x.Status == PaymentStatus.Confirmed).SumAsync(x => (decimal?)x.Amount) ?? 0;
         await RefreshFinancialOperationsAsync();
+        await RefreshAdminDisputesAsync();
+        dashboardReady = true;
     }
 
     private async Task RefreshFinancialOperationsAsync()
@@ -147,6 +200,13 @@
         foreach (var group in await Db.PaymentReconciliationAudits.AsNoTracking().Where(a => openPayments.Select(p => p.Id).Contains(a.PaymentId))
                      .GroupBy(a => a.PaymentId).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync())
             paymentAuditCount[group.Id] = group.Count;
+        openRefunds = await Db.RefundOperations.AsNoTracking()
+            .Where(x => x.Status == RefundOperationStatus.Pending || x.Status == RefundOperationStatus.Unknown || x.Status == RefundOperationStatus.NeedsReview)
+            .OrderBy(x => x.CreatedAtUtc).ToListAsync();
+        refundAuditCount.Clear();
+        foreach (var group in await Db.RefundReconciliationAudits.AsNoTracking().Where(a => openRefunds.Select(r => r.Id).Contains(a.RefundOperationId))
+                     .GroupBy(a => a.RefundOperationId).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync())
+            refundAuditCount[group.Id] = group.Count;
     }
 
     private async Task ReconcilePaymentsAsync()
@@ -156,14 +216,42 @@
         try
         {
             var count = await Marketplace.ReconcilePaymentsAsync();
-            reconciliationMessage = $"Checked provider state. {count} operation(s) recovered; unresolved cases remain queued for review.";
+            var refundCount = await Marketplace.ReconcileRefundsAsync();
+            reconciliationMessage = $"Checked provider state. {count} payments and {refundCount} refunds recovered; unresolved cases remain queued for review.";
             await RefreshFinancialOperationsAsync();
+            await RefreshAdminDisputesAsync();
         }
         catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or IOException)
         {
             reconciliationMessage = ex.Message;
         }
         finally { reconciling = false; }
+    }
+
+    private async Task RefreshAdminDisputesAsync()
+    {
+        adminDisputes = await Marketplace.AdminDisputesAsync();
+        foreach (var dispute in adminDisputes) disputeReasons.TryAdd(dispute.Id, "");
+    }
+
+    private async Task ResolveDisputeAsync(Guid id, bool refund)
+    {
+        if (resolvingDispute || confirmDispute?.Id != id) return;
+        resolvingDispute = true;
+        try
+        {
+            var operation = await Marketplace.ResolveDisputeAsync(id, refund, disputeReasons.GetValueOrDefault(id) ?? "");
+            reconciliationMessage = refund
+                ? operation?.Status == RefundOperationStatus.Confirmed ? "The full simulated refund was confirmed and the order is refunded."
+                    : operation?.Status is RefundOperationStatus.Failed or RefundOperationStatus.NeedsReview ? "The provider did not confirm the refund. The order remains protected for manual review."
+                    : "Refund outcome is still being verified; the order remains blocked."
+                : "Dispute dismissed. Normal order processing is available again.";
+            confirmDispute = null;
+            await RefreshAdminDisputesAsync();
+        }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or IOException)
+        { reconciliationMessage = ex.Message; }
+        finally { resolvingDispute = false; }
     }
 
     private async Task CreateCategoryAsync()

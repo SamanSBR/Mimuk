@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace Mimuk.Web.Modules.Orders;
 
-public sealed class MarketplaceService(MimukDbContext context, IActorContext actor, IPaymentProvider paymentProvider,
+public sealed partial class MarketplaceService(MimukDbContext context, IActorContext actor, IPaymentProvider paymentProvider,
     TimeProvider? clock = null, IOptions<OrderOptions>? options = null)
 {
     private readonly TimeProvider time = clock ?? TimeProvider.System;
@@ -31,10 +31,12 @@ public sealed class MarketplaceService(MimukDbContext context, IActorContext act
             .SingleOrDefaultAsync(x => x.Id == listingId, cancellationToken);
 
     // Some historical demo listings remained published after a confirmed purchase.
-    private static IQueryable<Listing> AvailableListings(MimukDbContext db) =>
+    private static IQueryable<Listing> AvailableListings(MimukDbContext db, Guid? ignoreUnresolvedOrderId = null) =>
         db.Listings.Where(x => x.Status == ListingStatus.Published &&
             x.Seller!.Status == SellerStatus.Approved && x.Category!.IsActive &&
-            !db.Orders.Any(o => o.ListingId == x.Id && o.PaymentStatus == PaymentStatus.Confirmed));
+            !db.Orders.Any(o => o.ListingId == x.Id &&
+                (o.PaymentStatus == PaymentStatus.Confirmed || (o.Id != ignoreUnresolvedOrderId && db.Payments.Any(p => p.OrderId == o.Id &&
+                    (p.Status == PaymentStatus.Pending || p.Status == PaymentStatus.Unknown || p.Status == PaymentStatus.NeedsReview))))));
 
     public async Task<MarketplaceOrder> CreateOrderAsync(Guid listingId, CancellationToken cancellationToken = default)
     {
@@ -111,7 +113,7 @@ public sealed class MarketplaceService(MimukDbContext context, IActorContext act
                     throw new DomainRuleException("The listing or its price changed. Review the current offer before ordering again.");
                 }
                 if (await db.Payments.AnyAsync(p => p.OrderId != orderId &&
-                    (p.Status == PaymentStatus.Pending || p.Status == PaymentStatus.Unknown) &&
+                    (p.Status == PaymentStatus.Pending || p.Status == PaymentStatus.Unknown || p.Status == PaymentStatus.NeedsReview) &&
                     db.Orders.Any(o => o.Id == p.OrderId && o.ListingId == order.ListingId), cancellationToken))
                     throw new DomainRuleException("Another payment for this listing has an unresolved provider outcome.");
                 payment = new PaymentRecord { OrderId = orderId, CreatedAtUtc = time.GetUtcNow(),
@@ -241,7 +243,7 @@ public sealed class MarketplaceService(MimukDbContext context, IActorContext act
             var providerMatchesIntent = (providerSnapshot?.OrderId is null || providerSnapshot.OrderId == order.Id) &&
                 (providerSnapshot?.Amount is null || providerSnapshot.Amount == payment.Amount) &&
                 (providerSnapshot?.Currency is null || providerSnapshot.Currency == payment.Currency);
-            var listing = await AvailableListingAsync(db, order.ListingId, order.BuyerId, token);
+            var listing = await AvailableListingAsync(db, order.ListingId, order.BuyerId, token, order.Id);
             var valid = providerMatchesIntent && order.Status == OrderStatus.Created && time.GetUtcNow() < order.ExpiresAtUtc &&
                 listing is not null && listing.Price == order.Total && listing.Currency == order.Currency && listing.SellerId == order.SellerId;
             if (valid)
@@ -385,8 +387,9 @@ public sealed class MarketplaceService(MimukDbContext context, IActorContext act
             """, token);
     }
 
-    private static Task<Listing?> AvailableListingAsync(MimukDbContext db, Guid id, Guid buyerId, CancellationToken token) =>
-        AvailableListings(db).SingleOrDefaultAsync(x => x.Id == id && x.SellingMethod == SellingMethod.FixedPrice &&
+    private static Task<Listing?> AvailableListingAsync(MimukDbContext db, Guid id, Guid buyerId, CancellationToken token,
+        Guid? ignoreUnresolvedOrderId = null) =>
+        AvailableListings(db, ignoreUnresolvedOrderId).SingleOrDefaultAsync(x => x.Id == id && x.SellingMethod == SellingMethod.FixedPrice &&
             x.Price > 0 && x.Seller!.UserId != buyerId, token);
 
     // Serialize the read/check/write sequence across circuits. Separate lock namespaces

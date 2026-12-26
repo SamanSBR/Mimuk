@@ -78,6 +78,28 @@
     }
 </section>
 
+<section class="admin-card seller-orders" aria-labelledby="seller-disputes-title">
+    <h2 id="seller-disputes-title">Disputed orders</h2>
+    <p>Active disputes block delivery changes and seller payout eligibility until an administrator resolves them.</p>
+    @if (disputes.Count == 0) { <p class="product-meta">No disputes to show.</p> }
+    @foreach (var dispute in disputes)
+    {
+        <article class="detail-panel">
+            <h3>@dispute.Order?.Listing?.Title · @OrderLabels.Label(dispute.Reason) · @OrderLabels.Label(dispute.Status)</h3>
+            <p>Order <bdi>@dispute.OrderId</bdi> · @dispute.Order?.Status · @dispute.Order?.Total.ToString("N2") @dispute.Order?.Currency</p>
+            <ul>@foreach (var message in dispute.Messages.OrderBy(x => x.CreatedAtUtc))
+            { <li><b>@message.Role</b>: @message.Explanation</li> }</ul>
+            @if (dispute.Status == OrderDisputeStatus.Open)
+            {
+                <label for="@($"seller-dispute-response-{dispute.Id}")">Your response</label>
+                <textarea id="@($"seller-dispute-response-{dispute.Id}")" class="form-control" value="@responses.GetValueOrDefault(dispute.Id)" @oninput="e => responses[dispute.Id] = e.Value?.ToString() ?? string.Empty"></textarea>
+                <button class="button primary" disabled="@busy" @onclick="() => RespondAsync(dispute.Id)">Submit response</button>
+            }
+        </article>
+    }
+    @if (disputeNotice is not null) { <p role="status">@disputeNotice</p> }
+</section>
+
 @code {
     [Parameter, EditorRequired] public List<MarketplaceOrder> Orders { get; set; } = [];
     [Parameter] public EventCallback OnChanged { get; set; }
@@ -86,6 +108,17 @@
     private Guid? pending;
     private bool busy;
     private string? notice;
+    private List<OrderDispute> disputes = [];
+    private readonly Dictionary<Guid, string> responses = [];
+    private string? disputeNotice;
+
+    protected override async Task OnInitializedAsync() => await RefreshDisputesAsync();
+
+    private async Task RefreshDisputesAsync()
+    {
+        disputes = await Marketplace.SellerDisputesAsync();
+        foreach (var dispute in disputes) responses.TryAdd(dispute.Id, "");
+    }
 
     private void Reset()
     {
@@ -98,7 +131,22 @@
         if (busy) return;
         Reset();
         busy = true;
-        try { await OnChanged.InvokeAsync(); }
+        try { await OnChanged.InvokeAsync(); await RefreshDisputesAsync(); }
+        finally { busy = false; }
+    }
+
+    private async Task RespondAsync(Guid id)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            await Marketplace.SubmitSellerDisputeResponseAsync(id, responses.GetValueOrDefault(id) ?? "");
+            disputeNotice = "Your response was recorded for administrator review.";
+            await RefreshDisputesAsync();
+        }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException)
+        { disputeNotice = ex.Message; }
         finally { busy = false; }
     }
 

@@ -5,6 +5,7 @@ using Mimuk.Web.Modules.Cms;
 using Mimuk.Web.Modules.Identity;
 using Mimuk.Web.Modules.Listings;
 using Mimuk.Web.Modules.Orders;
+using Mimuk.Web.Modules.Marketplace;
 using Mimuk.Web.Modules.Payments;
 using Mimuk.Web.Modules.Sellers;
 using Mimuk.Web.Modules.Media;
@@ -23,6 +24,10 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
     public DbSet<MarketplaceOrder> Orders => Set<MarketplaceOrder>();
     public DbSet<PaymentRecord> Payments => Set<PaymentRecord>();
     public DbSet<PaymentReconciliationAudit> PaymentReconciliationAudits => Set<PaymentReconciliationAudit>();
+    public DbSet<OrderDispute> OrderDisputes => Set<OrderDispute>();
+    public DbSet<OrderDisputeMessage> OrderDisputeMessages => Set<OrderDisputeMessage>();
+    public DbSet<RefundOperation> RefundOperations => Set<RefundOperation>();
+    public DbSet<RefundReconciliationAudit> RefundReconciliationAudits => Set<RefundReconciliationAudit>();
     public DbSet<FinancialEvent> FinancialEvents => Set<FinancialEvent>();
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
     public DbSet<ListingMedia> ListingMedia => Set<ListingMedia>();
@@ -58,10 +63,12 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
         });
         builder.Entity<MarketplaceOrder>(e =>
         {
-            e.ToTable("marketplace_orders");
+            e.ToTable("marketplace_orders", table => table.HasCheckConstraint("CK_marketplace_orders_refund_state",
+                $"\"Status\" <> {(int)OrderStatus.Refunded} OR (\"PaymentStatus\" = {(int)PaymentStatus.Refunded} AND \"PayoutStatus\" = {(int)SellerPayoutStatus.NotEligible})"));
             e.Property(x => x.Total).HasPrecision(18, 2);
             e.HasOne(x => x.Listing).WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Buyer).WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Disputes).WithOne(x => x.Order).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<PaymentRecord>(e =>
         {
@@ -86,9 +93,49 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
         {
             e.ToTable("financial_events");
             e.HasIndex(x => new { x.OrderId, x.EventType }).IsUnique()
-                .HasFilter($"\"EventType\" IN ('{FinancialEvent.PaymentConfirmed}', '{FinancialEvent.PayoutEligible}')");
+                .HasFilter($"\"EventType\" IN ('{FinancialEvent.PaymentConfirmed}', '{FinancialEvent.PayoutEligible}', '{FinancialEvent.RefundIssued}')");
+            e.HasIndex(x => x.OrderId).IsUnique().HasFilter($"\"EventType\" IN ('{FinancialEvent.PayoutEligible}', '{FinancialEvent.RefundIssued}')")
+                .HasDatabaseName("IX_financial_events_single_settlement_outcome");
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.Property(x => x.EventType).HasMaxLength(80).IsRequired();
+        });
+        builder.Entity<OrderDispute>(e =>
+        {
+            e.ToTable("order_disputes");
+            e.HasIndex(x => x.OrderId).IsUnique()
+                .HasFilter($"\"Status\" IN ({(int)OrderDisputeStatus.Open}, {(int)OrderDisputeStatus.RefundPending}, {(int)OrderDisputeStatus.NeedsReview})")
+                .HasDatabaseName("IX_order_disputes_one_active_per_order");
+            e.HasIndex(x => new { x.BuyerId, x.OpenedAtUtc });
+            e.Property(x => x.ResolutionReason).HasMaxLength(2000);
+        });
+        builder.Entity<OrderDisputeMessage>(e =>
+        {
+            e.ToTable("order_dispute_messages");
+            e.HasIndex(x => new { x.DisputeId, x.CreatedAtUtc });
+            e.Property(x => x.Explanation).HasMaxLength(2000).IsRequired();
+            e.HasOne(x => x.Dispute).WithMany(x => x.Messages).HasForeignKey(x => x.DisputeId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<RefundOperation>(e =>
+        {
+            e.ToTable("refund_operations");
+            e.HasIndex(x => x.OrderId).IsUnique();
+            e.HasIndex(x => x.ProviderIdempotencyKey).IsUnique();
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            e.Property(x => x.ProviderIdempotencyKey).HasMaxLength(140).IsRequired();
+            e.Property(x => x.ProviderReference).HasMaxLength(180).IsRequired();
+            e.HasOne<MarketplaceOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<OrderDispute>().WithMany().HasForeignKey(x => x.DisputeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PaymentRecord>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<RefundReconciliationAudit>(e =>
+        {
+            e.ToTable("refund_reconciliation_audits");
+            e.HasIndex(x => new { x.RefundOperationId, x.AttemptedAtUtc });
+            e.Property(x => x.ProviderStatus).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Outcome).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Detail).HasMaxLength(500).IsRequired();
+            e.HasOne<RefundOperation>().WithMany().HasForeignKey(x => x.RefundOperationId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<MediaAsset>(e =>
         {

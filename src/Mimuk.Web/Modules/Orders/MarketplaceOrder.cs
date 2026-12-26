@@ -26,6 +26,7 @@ public sealed class MarketplaceOrder
     public DateTimeOffset? DeliveredAtUtc { get; private set; }
     public Guid? AcceptedByUserId { get; private set; }
     public DateTimeOffset? AcceptedAtUtc { get; private set; }
+    public ICollection<OrderDispute> Disputes { get; set; } = new List<OrderDispute>();
 
     public void CloseUnpaid(OrderStatus target)
     {
@@ -71,5 +72,15 @@ public sealed class MarketplaceOrder
         DeliveryStatus = DeliveryStatus.Accepted;
         Status = OrderStatus.Completed;
         PayoutStatus = SellerPayoutStatus.Eligible;
+    }
+
+    public void MarkRefunded()
+    {
+        if (PaymentStatus != PaymentStatus.Confirmed || Status is not (OrderStatus.AwaitingDelivery or OrderStatus.Delivered) ||
+            PayoutStatus != SellerPayoutStatus.NotEligible || DisputeStatus != DisputeStatus.Open)
+            throw new DomainRuleException("Only a paid, undisputed-settlement, uncompleted order can be refunded.");
+        Status = OrderStatus.Refunded;
+        PaymentStatus = PaymentStatus.Refunded;
+        DisputeStatus = DisputeStatus.ResolvedForBuyer;
     }
 }

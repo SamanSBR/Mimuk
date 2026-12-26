@@ -549,7 +549,92 @@ namespace Mimuk.Web.Infrastructure.Migrations
 
                     b.HasIndex("ListingId");
 
-                    b.ToTable("marketplace_orders", (string)null);
+                    b.ToTable("marketplace_orders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_marketplace_orders_refund_state", "\"Status\" <> 7 OR (\"PaymentStatus\" = 3 AND \"PayoutStatus\" = 0)");
+                        });
+                });
+
+            modelBuilder.Entity("Mimuk.Web.Modules.Orders.OrderDispute", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BuyerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("OpenedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OpenedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ResolutionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTimeOffset?>("ResolutionRequestedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ResolutionRequestedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ResolvedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ResolvedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_order_disputes_one_active_per_order")
+                        .HasFilter("\"Status\" IN (0, 1, 2)");
+
+                    b.HasIndex("BuyerId", "OpenedAtUtc");
+
+                    b.ToTable("order_disputes", (string)null);
+                });
+
+            modelBuilder.Entity("Mimuk.Web.Modules.Orders.OrderDisputeMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DisputeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Explanation")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DisputeId", "CreatedAtUtc");
+
+                    b.ToTable("order_dispute_messages", (string)null);
                 });
 
             modelBuilder.Entity("Mimuk.Web.Modules.Payments.FinancialEvent", b =>
@@ -580,11 +665,19 @@ namespace Mimuk.Web.Infrastructure.Migrations
                     b.Property<Guid>("PaymentId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_financial_events_single_settlement_outcome")
+                        .HasFilter("\"EventType\" IN ('SellerPayoutEligible', 'SimulatedRefundIssued')");
 
                     b.HasIndex("OrderId", "EventType")
                         .IsUnique()
-                        .HasFilter("\"EventType\" IN ('SimulatedPaymentConfirmed', 'SellerPayoutEligible')");
+                        .HasFilter("\"EventType\" IN ('SimulatedPaymentConfirmed', 'SellerPayoutEligible', 'SimulatedRefundIssued')");
 
                     b.ToTable("financial_events", (string)null);
                 });
@@ -682,6 +775,104 @@ namespace Mimuk.Web.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("payment_records", (string)null);
+                });
+
+            modelBuilder.Entity("Mimuk.Web.Modules.Payments.RefundOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<Guid>("DisputeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("LastAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProviderIdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)");
+
+                    b.Property<string>("ProviderReference")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("character varying(180)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DisputeId");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("ProviderIdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("refund_operations", (string)null);
+                });
+
+            modelBuilder.Entity("Mimuk.Web.Modules.Payments.RefundReconciliationAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AttemptedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("ProviderStatus")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("RefundOperationId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RefundOperationId", "AttemptedAtUtc");
+
+                    b.ToTable("refund_reconciliation_audits", (string)null);
                 });
 
             modelBuilder.Entity("Mimuk.Web.Modules.Sellers.SellerProfile", b =>
@@ -832,6 +1023,28 @@ namespace Mimuk.Web.Infrastructure.Migrations
                     b.Navigation("Listing");
                 });
 
+            modelBuilder.Entity("Mimuk.Web.Modules.Orders.OrderDispute", b =>
+                {
+                    b.HasOne("Mimuk.Web.Modules.Orders.MarketplaceOrder", "Order")
+                        .WithMany("Disputes")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
+            modelBuilder.Entity("Mimuk.Web.Modules.Orders.OrderDisputeMessage", b =>
+                {
+                    b.HasOne("Mimuk.Web.Modules.Orders.OrderDispute", "Dispute")
+                        .WithMany("Messages")
+                        .HasForeignKey("DisputeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Dispute");
+                });
+
             modelBuilder.Entity("Mimuk.Web.Modules.Payments.PaymentRecord", b =>
                 {
                     b.HasOne("Mimuk.Web.Modules.Orders.MarketplaceOrder", "Order")
@@ -841,6 +1054,36 @@ namespace Mimuk.Web.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Order");
+                });
+
+            modelBuilder.Entity("Mimuk.Web.Modules.Payments.RefundOperation", b =>
+                {
+                    b.HasOne("Mimuk.Web.Modules.Orders.OrderDispute", null)
+                        .WithMany()
+                        .HasForeignKey("DisputeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mimuk.Web.Modules.Orders.MarketplaceOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mimuk.Web.Modules.Payments.PaymentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Mimuk.Web.Modules.Payments.RefundReconciliationAudit", b =>
+                {
+                    b.HasOne("Mimuk.Web.Modules.Payments.RefundOperation", null)
+                        .WithMany()
+                        .HasForeignKey("RefundOperationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Mimuk.Web.Modules.Sellers.SellerProfile", b =>
@@ -862,6 +1105,16 @@ namespace Mimuk.Web.Infrastructure.Migrations
             modelBuilder.Entity("Mimuk.Web.Modules.Media.MediaAsset", b =>
                 {
                     b.Navigation("Listings");
+                });
+
+            modelBuilder.Entity("Mimuk.Web.Modules.Orders.MarketplaceOrder", b =>
+                {
+                    b.Navigation("Disputes");
+                });
+
+            modelBuilder.Entity("Mimuk.Web.Modules.Orders.OrderDispute", b =>
+                {
+                    b.Navigation("Messages");
                 });
 #pragma warning restore 612, 618
         }

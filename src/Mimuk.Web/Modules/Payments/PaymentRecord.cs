@@ -35,6 +35,7 @@ public sealed class FinancialEvent
 {
     public const string PaymentConfirmed = "SimulatedPaymentConfirmed";
     public const string PayoutEligible = "SellerPayoutEligible";
+    public const string RefundIssued = "SimulatedRefundIssued";
 
     public static FinancialEvent EligibilityFor(PaymentRecord payment, DateTimeOffset acceptedAt) => new()
     {
@@ -53,4 +54,5 @@ public sealed class FinancialEvent
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "EUR";
     public DateTimeOffset OccurredAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public Guid? RecordedByUserId { get; set; }
 }

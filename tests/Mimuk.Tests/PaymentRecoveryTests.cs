@@ -108,7 +108,8 @@ public sealed partial class PostgresTests
 
     private sealed class AdminActor : IActorContext
     {
-        public Task<Guid> GetUserIdAsync() => Task.FromResult(Guid.NewGuid());
+        private readonly Guid id = Guid.NewGuid();
+        public Task<Guid> GetUserIdAsync() => Task.FromResult(id);
         public Task<bool> IsAdministratorAsync() => Task.FromResult(true);
     }
 
