@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="@System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName" dir="@(System.Globalization.CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft ? "rtl" : "ltr")">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>@ViewData["Title"] · Mimuk</title>
+  <link rel="icon" type="image/svg+xml" href="/mimuk.svg" />
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body class="identity-page">
+  <main class="identity-shell">
+    <a class="brand identity-brand" href="/"><span class="brand-mark">m</span><span>mimuk</span></a>
+    <section class="identity-card">@RenderBody()</section>
+    <a class="identity-back" href="/">← Back to Mimuk</a>
+  </main>
+  <script src="/theme.js"></script>
+  @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

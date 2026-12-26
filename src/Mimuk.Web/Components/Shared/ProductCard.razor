@@ -2,11 +2,12 @@
 
 <article class="product-card">
     <a href="/listing/@Listing.Id" aria-label="View @Listing.Title">
-        <div class="product-image" role="img" aria-label="Illustration for @Listing.Title"><span aria-hidden="true">@Glyph</span></div>
+        <div class="product-image" role="img" aria-label="Product image unavailable"><span aria-hidden="true">@Glyph</span><small>Photo coming soon</small></div>
         <div class="product-info">
             <span class="product-title">@Listing.Title</span>
             <div class="product-meta"><span>@Listing.Condition</span><span>by @(Listing.Seller?.StoreName ?? "Mimuk seller")</span></div>
             <span class="product-price">@Listing.Price.ToString("N2") @Listing.Currency</span>
+            <span class="product-selling">Fixed price</span>
         </div>
     </a>
 </article>
