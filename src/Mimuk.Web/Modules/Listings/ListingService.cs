@@ -13,6 +13,10 @@ public sealed class ListingService(MimukDbContext db, IActorContext actor)
         var seller = await db.Sellers.SingleOrDefaultAsync(x => x.UserId == userId, cancellationToken)
             ?? throw new UnauthorizedAccessException("An approved seller profile is required.");
         if (seller.Status != SellerStatus.Approved) throw new UnauthorizedAccessException("Seller account is not approved.");
+        if (!await db.Categories.AnyAsync(x => x.Id == listing.CategoryId && x.IsActive, cancellationToken))
+            throw new DomainRuleException("Choose an active category.");
+        listing.Seller = seller;
+        listing.Category = null;
         listing.SellerId = seller.Id;
         listing.SubmitForReview();
         db.Listings.Add(listing);

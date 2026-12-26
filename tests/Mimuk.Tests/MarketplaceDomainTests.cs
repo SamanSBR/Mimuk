@@ -67,6 +67,22 @@ public sealed class MarketplaceDomainTests
         Assert.Equal(SellerPayoutStatus.Eligible, order.PayoutStatus);
     }
 
+    [Fact]
+    public void Cancelled_orders_and_disputed_deliveries_cannot_advance()
+    {
+        var order = NewOrder();
+        order.Status = OrderStatus.Cancelled;
+        Assert.Throws<DomainRuleException>(order.ConfirmPayment);
+        Assert.Equal(PaymentStatus.Pending, order.PaymentStatus);
+        var delivered = NewOrder();
+        delivered.ConfirmPayment();
+        delivered.MarkDelivered();
+        delivered.DisputeStatus = DisputeStatus.Open;
+        Assert.Throws<DomainRuleException>(delivered.AcceptDelivery);
+        Assert.Equal(SellerPayoutStatus.NotEligible, delivered.PayoutStatus);
+        Assert.Equal(OrderStatus.Delivered, delivered.Status);
+    }
+
     private static MarketplaceOrder NewOrder() => new()
     {
         BuyerId = Guid.NewGuid(),

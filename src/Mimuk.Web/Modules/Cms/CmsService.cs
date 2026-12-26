@@ -29,7 +29,7 @@ public sealed class CmsService(MimukDbContext db, IActorContext actor)
         banner.Locale = NormalizeLocale(banner.Locale);
         if (string.IsNullOrWhiteSpace(banner.Title) || banner.Title.Length > 180)
             throw new DomainRuleException("Banner title is required and must be 180 characters or fewer.");
-        if (string.IsNullOrWhiteSpace(banner.ActionUrl) || !banner.ActionUrl.StartsWith('/') || banner.ActionUrl.StartsWith("//"))
+        if (string.IsNullOrWhiteSpace(banner.ActionUrl) || !banner.ActionUrl.StartsWith('/') || banner.ActionUrl.StartsWith("//") || banner.ActionUrl.Contains('\\') || banner.ActionUrl.Any(char.IsControl))
             throw new DomainRuleException("Banner action must use an internal path.");
         banner.UpdatedAtUtc = DateTimeOffset.UtcNow;
         var existing = await db.CmsBanners.SingleOrDefaultAsync(x => x.Id == banner.Id, cancellationToken);

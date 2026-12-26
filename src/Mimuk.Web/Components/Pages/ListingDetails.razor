@@ -21,7 +21,7 @@
                     <div class="callout">Your payment is confirmed through Mimuk’s simulated checkout. No real money is processed.</div>
                     <AuthorizeView>
                         <Authorized>
-                            <button class="button primary" @onclick="BuyAsync" disabled="@busy">@(busy ? "Confirming…" : "Buy securely")</button>
+                            <button class="button primary" @onclick="BuyAsync" disabled="@(busy || paid)">@(paid ? "Order placed" : busy ? "Confirming…" : "Buy securely")</button>
                         </Authorized>
                         <NotAuthorized><a class="button primary" href="/Identity/Account/Login?returnUrl=/listing/@Id">Sign in to buy</a></NotAuthorized>
                     </AuthorizeView>
@@ -36,18 +36,31 @@
 @code {
     [Parameter] public Guid Id { get; set; }
     private Listing? listing;
+    private Guid attemptId;
+    private bool paid;
     private bool busy;
     private string? message;
     private string? error;
-    protected override async Task OnParametersSetAsync() => listing = await Marketplace.GetListingAsync(Id);
+    protected override async Task OnParametersSetAsync()
+    {
+        if (listing?.Id == Id) return;
+        attemptId = Guid.NewGuid();
+        paid = false;
+        message = error = null;
+        listing = await Marketplace.GetListingAsync(Id);
+    }
     private async Task BuyAsync()
     {
+        if (busy || paid) return;
+        var attempt = attemptId;
         busy = true; error = null; message = null;
         try
         {
-            var order = await Marketplace.CreateOrderAsync(Id);
+            var order = await Marketplace.CreateOrderAsync(Id, attempt);
             var payment = await Marketplace.PayAsync(order.Id, Guid.NewGuid().ToString("N"));
-            message = payment.Status == PaymentStatus.Confirmed
+            if (attempt != attemptId) return;
+            paid = payment.Status == PaymentStatus.Confirmed;
+            message = paid
                 ? "Payment simulated successfully. Your order is now awaiting seller delivery."
                 : "The simulated payment could not be confirmed.";
         }

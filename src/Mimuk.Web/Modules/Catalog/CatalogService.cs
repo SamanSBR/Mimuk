@@ -11,7 +11,7 @@ public sealed class CatalogService(MimukDbContext db, IActorContext actor)
         if (!await actor.IsAdministratorAsync()) throw new UnauthorizedAccessException("Administrator access is required.");
         name = name.Trim();
         slug = slug.Trim().ToLowerInvariant();
-        if (name.Length is < 2 or > 120 || !System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9]+(?:-[a-z0-9]+)*$"))
+        if (name.Length is < 2 or > 120 || slug.Length > 140 || !System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9]+(?:-[a-z0-9]+)*$"))
             throw new DomainRuleException("Enter a category name and a lowercase URL-safe slug.");
         if (await db.Categories.AnyAsync(x => x.Slug == slug, cancellationToken))
             throw new DomainRuleException("That category slug already exists.");

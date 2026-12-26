@@ -129,6 +129,97 @@ public sealed class ApplicationWorkflowTests
         Assert.Single(await db.FinancialEvents.ToListAsync());
     }
 
+    [Fact]
+    public async Task Admin_operations_deny_non_admins_before_accessing_records()
+    {
+        await using var db = CreateDb();
+        var actor = new FakeActor(Guid.NewGuid());
+        var cms = new CmsService(db, actor);
+        var sellers = new SellerService(db, actor);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => new CatalogService(db, actor).CreateCategoryAsync("Decor", "decor"));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => cms.GetBannerForEditingAsync("en"));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => cms.SaveBannerAsync(new CmsBanner { Title = "Draft" }));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => sellers.PendingAsync());
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => sellers.ReviewAsync(Guid.NewGuid(), true));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => new MarketplaceService(db, actor, new SimulatedPaymentProvider()).AdminOrdersAsync());
+        Assert.Empty(db.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task Only_approved_seller_can_submit_and_only_reviewed_active_listings_are_discoverable()
+    {
+        await using var db = CreateDb();
+        var actor = new FakeActor(Guid.NewGuid());
+        var sellers = new SellerService(db, actor);
+        var listings = new ListingService(db, actor);
+        var market = new MarketplaceService(db, actor, new SimulatedPaymentProvider());
+        var draft = new Listing { Title = "Bowl", Description = "Ceramic", Price = 16, SellerId = Guid.NewGuid() };
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => listings.SubmitAsync(draft));
+        var seller = await sellers.ApplyAsync("Studio", "");
+        await Assert.ThrowsAsync<DomainRuleException>(() => sellers.ApplyAsync("Duplicate", ""));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => listings.SubmitAsync(draft));
+        actor.IsAdministrator = true;
+        await sellers.ReviewAsync(seller.Id, true);
+        await Assert.ThrowsAsync<DomainRuleException>(() => sellers.ReviewAsync(seller.Id, false));
+        var category = await new CatalogService(db, actor).CreateCategoryAsync("Ceramics", "ceramics");
+        actor.IsAdministrator = false;
+        await Assert.ThrowsAsync<DomainRuleException>(() => listings.SubmitAsync(draft));
+        draft.CategoryId = category.Id;
+        await listings.SubmitAsync(draft);
+        Assert.Equal(seller.Id, draft.SellerId);
+        Assert.Null(await market.GetListingAsync(draft.Id));
+        await Assert.ThrowsAsync<DomainRuleException>(() => market.CreateOrderAsync(draft.Id));
+        actor.IsAdministrator = true;
+        await listings.ReviewAsync(draft.Id, true);
+        await Assert.ThrowsAsync<DomainRuleException>(() => listings.ReviewAsync(draft.Id, false, "late review"));
+        Assert.Single(await market.BrowseListingsAsync("Bowl", "ceramics"));
+        await Assert.ThrowsAsync<DomainRuleException>(() => market.CreateOrderAsync(draft.Id));
+        seller.Status = SellerStatus.Suspended;
+        await db.SaveChangesAsync();
+        actor.UserId = Guid.NewGuid();
+        Assert.Empty(await market.BrowseListingsAsync());
+        Assert.Null(await market.GetListingAsync(draft.Id));
+        await Assert.ThrowsAsync<DomainRuleException>(() => market.CreateOrderAsync(draft.Id));
+    }
+
+    [Fact]
+    public async Task Order_visibility_and_replays_are_scoped_to_the_purchase()
+    {
+        await using var db = CreateDb();
+        var sellerId = Guid.NewGuid();
+        var buyer = Guid.NewGuid();
+        var listing = new Listing
+        {
+            Seller = new SellerProfile { UserId = sellerId, Status = SellerStatus.Approved },
+            Category = new CatalogCategory { Name = "Home", Slug = "home" },
+            Title = "Lamp", Price = 24, Status = ListingStatus.Published
+        };
+        db.Add(listing);
+        await db.SaveChangesAsync();
+        var actor = new FakeActor(buyer);
+        var market = new MarketplaceService(db, actor, new SimulatedPaymentProvider());
+        var order = await market.CreateOrderAsync(listing.Id);
+        var another = await market.CreateOrderAsync(listing.Id);
+        const string key = "test-payment-attempt";
+        await market.PayAsync(order.Id, key);
+        await Assert.ThrowsAsync<DomainRuleException>(() => market.PayAsync(another.Id, key));
+        await Assert.ThrowsAsync<DomainRuleException>(() => market.CreateOrderAsync(Guid.NewGuid(), order.Id));
+        Assert.Equal(2, (await market.BuyerOrdersAsync()).Count);
+        Assert.Empty(await market.SellerOrdersAsync());
+        actor.UserId = sellerId;
+        Assert.Empty(await market.BuyerOrdersAsync());
+        Assert.Equal(2, (await market.SellerOrdersAsync()).Count);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => market.PayAsync(order.Id, key));
+        actor.UserId = Guid.NewGuid();
+        Assert.Empty(await market.BuyerOrdersAsync());
+        Assert.Empty(await market.SellerOrdersAsync());
+        await Assert.ThrowsAsync<DomainRuleException>(() => market.CreateOrderAsync(listing.Id, order.Id));
+        actor.IsAdministrator = true;
+        Assert.Equal(2, (await market.AdminOrdersAsync()).Count);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => market.PayAsync(another.Id, "other-payment-attempt"));
+        Assert.Single(await db.FinancialEvents.ToListAsync());
+    }
+
     private static MimukDbContext CreateDb()
     {
         var options = new DbContextOptionsBuilder<MimukDbContext>()

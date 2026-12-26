@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Mimuk.Web.Infrastructure;
 using Mimuk.Web.Modules.Listings;
 using Mimuk.Web.Modules.Marketplace;
@@ -11,7 +12,7 @@ public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, I
     public Task<List<Listing>> BrowseListingsAsync(string? query = null, string? categorySlug = null, CancellationToken cancellationToken = default)
     {
         var listings = db.Listings.AsNoTracking().Include(x => x.Seller).Include(x => x.Category)
-            .Where(x => x.Status == ListingStatus.Published);
+            .Where(x => x.Status == ListingStatus.Published && x.Seller!.Status == SellerStatus.Approved && x.Category!.IsActive);
         if (!string.IsNullOrWhiteSpace(query))
         {
             var term = query.Trim();
@@ -23,20 +24,36 @@ public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, I
 
     public Task<Listing?> GetListingAsync(Guid listingId, CancellationToken cancellationToken = default) =>
         db.Listings.AsNoTracking().Include(x => x.Seller)
-            .SingleOrDefaultAsync(x => x.Id == listingId && x.Status == ListingStatus.Published, cancellationToken);
+            .SingleOrDefaultAsync(x => x.Id == listingId && x.Status == ListingStatus.Published && x.Seller!.Status == SellerStatus.Approved && x.Category!.IsActive, cancellationToken);
 
     public async Task<MarketplaceOrder> CreateOrderAsync(Guid listingId, CancellationToken cancellationToken = default)
     {
-        var listing = await db.Listings.Include(x => x.Seller)
+        return await CreateOrderAsync(listingId, Guid.NewGuid(), cancellationToken);
+    }
+
+    public async Task<MarketplaceOrder> CreateOrderAsync(Guid listingId, Guid attemptId, CancellationToken cancellationToken = default)
+    {
+        if (attemptId == Guid.Empty) throw new DomainRuleException("A checkout attempt ID is required.");
+        var buyerId = await actor.GetUserIdAsync();
+        await using var transaction = await LockOrderAsync(attemptId, cancellationToken);
+        var prior = await db.Orders.AsNoTracking().SingleOrDefaultAsync(x => x.Id == attemptId, cancellationToken);
+        if (prior is not null)
+        {
+            if (prior.BuyerId != buyerId || prior.ListingId != listingId)
+                throw new DomainRuleException("This checkout attempt belongs to another purchase.");
+            return prior;
+        }
+        var listing = await db.Listings.AsNoTracking().Include(x => x.Seller).Include(x => x.Category)
             .SingleOrDefaultAsync(x => x.Id == listingId, cancellationToken)
             ?? throw new KeyNotFoundException("Listing was not found.");
-        if (listing.Status != ListingStatus.Published || listing.SellingMethod != SellingMethod.FixedPrice)
+        if (listing.Status != ListingStatus.Published || listing.SellingMethod != SellingMethod.FixedPrice ||
+            listing.Seller?.Status != SellerStatus.Approved || listing.Category?.IsActive != true)
             throw new DomainRuleException("This listing is not available for fixed-price purchase.");
-        var buyerId = await actor.GetUserIdAsync();
-        if (listing.Seller?.UserId == buyerId) throw new DomainRuleException("A seller cannot buy their own listing.");
+        if (listing.Seller.UserId == buyerId) throw new DomainRuleException("A seller cannot buy their own listing.");
 
         var order = new MarketplaceOrder
         {
+            Id = attemptId,
             ListingId = listing.Id,
             BuyerId = buyerId,
             SellerId = listing.SellerId,
@@ -45,6 +62,7 @@ public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, I
         };
         db.Orders.Add(order);
         await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return order;
     }
 
@@ -53,8 +71,14 @@ public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, I
         if (idempotencyKey.Length is < 16 or > 128)
             throw new DomainRuleException("Payment idempotency key must be between 16 and 128 characters.");
 
+        await using var transaction = await LockOrderAsync(orderId, cancellationToken);
+        if (transaction is not null)
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(2, hashtext({idempotencyKey}))", cancellationToken);
         var order = await db.Orders.SingleOrDefaultAsync(x => x.Id == orderId, cancellationToken)
             ?? throw new KeyNotFoundException("Order was not found.");
+        // A Blazor circuit can retain an entity across requests made from other tabs.
+        if (transaction is not null) await db.Entry(order).ReloadAsync(cancellationToken);
         if (order.BuyerId != await actor.GetUserIdAsync()) throw new UnauthorizedAccessException("Only the buyer can pay this order.");
 
         var priorKey = await db.Payments.Include(x => x.Order)
@@ -94,7 +118,27 @@ public sealed class MarketplaceService(MimukDbContext db, IActorContext actor, I
             });
         }
         await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return payment;
+    }
+
+    // Serialize the read/check/write sequence across circuits. Separate lock namespaces
+    // keep the order-before-payment-key acquisition order consistent.
+    private async Task<IDbContextTransaction?> LockOrderAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (!db.Database.IsNpgsql()) return null;
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(1, hashtext({id.ToString()}))", cancellationToken);
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
     }
 
     public async Task<List<MarketplaceOrder>> BuyerOrdersAsync(CancellationToken cancellationToken = default)
