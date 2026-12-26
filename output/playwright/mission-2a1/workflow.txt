@@ -1,0 +1,8 @@
+Signed in buyer
+Signed in seller
+Signed in admin
+Pending /media/f6303cbb-5990-4246-9517-1255a46308f6/ [ 404, 404, 404, 404 ]
+Approved /media/f6303cbb-5990-4246-9517-1255a46308f6/ [ 200, 200, 200, 200 ]
+Replacement pending, original /media/f6303cbb-5990-4246-9517-1255a46308f6/ [ 200, 200, 200, 200 ]
+Replacement rejected, original /media/f6303cbb-5990-4246-9517-1255a46308f6/ [ 200, 200, 200, 200 ]
+Removed /media/f6303cbb-5990-4246-9517-1255a46308f6/ [ 404, 404, 404, 404 ]
