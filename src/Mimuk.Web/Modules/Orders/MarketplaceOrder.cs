@@ -16,11 +16,16 @@ public sealed class MarketplaceOrder
     public string Currency { get; set; } = "EUR";
     public OrderStatus Status { get; set; } = OrderStatus.Created;
     public PaymentStatus PaymentStatus { get; set; } = PaymentStatus.Pending;
-    public DeliveryStatus DeliveryStatus { get; set; } = DeliveryStatus.NotStarted;
+    public DeliveryStatus DeliveryStatus { get; private set; } = DeliveryStatus.NotStarted;
     public DisputeStatus DisputeStatus { get; set; } = DisputeStatus.None;
-    public SellerPayoutStatus PayoutStatus { get; set; } = SellerPayoutStatus.NotEligible;
+    public SellerPayoutStatus PayoutStatus { get; private set; } = SellerPayoutStatus.NotEligible;
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset ExpiresAtUtc { get; set; }
+
+    public Guid? DeliveredByUserId { get; private set; }
+    public DateTimeOffset? DeliveredAtUtc { get; private set; }
+    public Guid? AcceptedByUserId { get; private set; }
+    public DateTimeOffset? AcceptedAtUtc { get; private set; }
 
     public void CloseUnpaid(OrderStatus target)
     {
@@ -41,18 +46,28 @@ public sealed class MarketplaceOrder
         DeliveryStatus = DeliveryStatus.AwaitingSeller;
     }
 
-    public void MarkDelivered()
+    public void MarkDelivered(Guid sellerUserId, DateTimeOffset now)
     {
-        if (Status != OrderStatus.AwaitingDelivery || PaymentStatus != PaymentStatus.Confirmed || DeliveryStatus != DeliveryStatus.AwaitingSeller)
-            throw new DomainRuleException("Only paid orders awaiting delivery can be marked delivered.");
+        if (Status != OrderStatus.AwaitingDelivery || PaymentStatus != PaymentStatus.Confirmed ||
+            DeliveryStatus != DeliveryStatus.AwaitingSeller || PayoutStatus != SellerPayoutStatus.NotEligible ||
+            DisputeStatus != DisputeStatus.None || sellerUserId == Guid.Empty || sellerUserId == BuyerId ||
+            DeliveredAtUtc.HasValue || AcceptedAtUtc.HasValue || now < CreatedAtUtc)
+            throw new DomainRuleException("Only a paid order awaiting delivery can be marked delivered.");
+        DeliveredByUserId = sellerUserId;
+        DeliveredAtUtc = now.ToUniversalTime();
         DeliveryStatus = DeliveryStatus.Delivered;
         Status = OrderStatus.Delivered;
     }
 
-    public void AcceptDelivery()
+    public void AcceptDelivery(Guid buyerId, DateTimeOffset now)
     {
-        if (Status != OrderStatus.Delivered || PaymentStatus != PaymentStatus.Confirmed || DeliveryStatus != DeliveryStatus.Delivered || DisputeStatus != DisputeStatus.None)
-            throw new DomainRuleException("Only delivered, undisputed orders can be accepted.");
+        if (Status != OrderStatus.Delivered || PaymentStatus != PaymentStatus.Confirmed ||
+            DeliveryStatus != DeliveryStatus.Delivered || PayoutStatus != SellerPayoutStatus.NotEligible ||
+            DisputeStatus != DisputeStatus.None || buyerId != BuyerId || buyerId == Guid.Empty ||
+            AcceptedAtUtc.HasValue || now < (DeliveredAtUtc ?? CreatedAtUtc))
+            throw new DomainRuleException("Only a delivered, undisputed order can be accepted.");
+        AcceptedByUserId = buyerId;
+        AcceptedAtUtc = now.ToUniversalTime();
         DeliveryStatus = DeliveryStatus.Accepted;
         Status = OrderStatus.Completed;
         PayoutStatus = SellerPayoutStatus.Eligible;

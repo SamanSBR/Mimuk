@@ -141,7 +141,7 @@ public sealed class MarketplaceService(MimukDbContext context, IActorContext act
                 OrderId = order.Id,
                 PaymentId = payment.Id,
                 OccurredAtUtc = confirmedAt,
-                EventType = "SimulatedPaymentConfirmed",
+                EventType = FinancialEvent.PaymentConfirmed,
                 Amount = order.Total,
                 Currency = order.Currency
             });
@@ -164,6 +164,65 @@ public sealed class MarketplaceService(MimukDbContext context, IActorContext act
         }
         order.CloseUnpaid(OrderStatus.Cancelled);
         await SaveAsync(db, transaction, token);
+    }
+
+    public Task RecordDeliveryAsync(Guid orderId, CancellationToken token = default) =>
+        AdvanceDeliveryAsync(orderId, accept: false, token);
+
+    public Task AcceptDeliveryAsync(Guid orderId, CancellationToken token = default) =>
+        AdvanceDeliveryAsync(orderId, accept: true, token);
+
+    private async Task AdvanceDeliveryAsync(Guid orderId, bool accept, CancellationToken token)
+    {
+        var userId = await actor.GetUserIdAsync();
+        await using var db = context.CreateUnitOfWork();
+        await using var transaction = await LockOrderAsync(db, orderId, token);
+        var owned = accept
+            ? db.Orders.Where(o => o.BuyerId == userId)
+            : db.Orders.Where(o => o.BuyerId != userId && db.Sellers.Any(s =>
+                s.Id == o.SellerId && s.UserId == userId && s.Status == SellerStatus.Approved));
+        var order = await owned.SingleOrDefaultAsync(o => o.Id == orderId, token)
+            ?? throw new UnauthorizedAccessException("Order unavailable.");
+
+        // Authorize even retries. An old delivery request must never undo acceptance.
+        if (order.Status == OrderStatus.Completed && order.DeliveryStatus == DeliveryStatus.Accepted) return;
+        if (!accept && order.Status == OrderStatus.Delivered && order.DeliveryStatus == DeliveryStatus.Delivered) return;
+
+        if (order.PaymentStatus != PaymentStatus.Confirmed)
+            throw new DomainRuleException("Payment must be confirmed before delivery.");
+        var payment = await VerifiedPaymentAsync(db, order, token);
+        var now = time.GetUtcNow();
+        if (now < payment.CreatedAtUtc)
+            throw new DomainRuleException("Delivery cannot precede payment.");
+        if (accept)
+        {
+            order.AcceptDelivery(userId, now);
+            db.FinancialEvents.Add(FinancialEvent.EligibilityFor(payment, now));
+        }
+        else
+        {
+            order.MarkDelivered(userId, now);
+        }
+        await SaveAsync(db, transaction, token);
+    }
+
+    private static async Task<PaymentRecord> VerifiedPaymentAsync(MimukDbContext db, MarketplaceOrder order, CancellationToken token)
+    {
+        // A status flag alone is insufficient. Reconcile the original purchase,
+        // confirmed payment and financial event without consulting today's listing.
+        var payments = await db.Payments.AsNoTracking()
+            .Where(p => p.OrderId == order.Id && p.Status == PaymentStatus.Confirmed)
+            .Take(2).ToListAsync(token);
+        if (payments.Count == 1)
+        {
+            var payment = payments[0];
+            if (payment.Amount > 0 && payment.Amount == order.Total && payment.Currency == order.Currency &&
+                await db.FinancialEvents.AnyAsync(e => e.OrderId == order.Id && e.PaymentId == payment.Id &&
+                    e.EventType == FinancialEvent.PaymentConfirmed && e.Amount == payment.Amount &&
+                    e.Currency == payment.Currency, token))
+                return payment;
+        }
+        throw new DomainRuleException("The payment records do not match. This order needs review.");
     }
 
     private static async Task SaveAsync(MimukDbContext db, IDbContextTransaction? transaction, CancellationToken token)
@@ -255,7 +314,9 @@ public sealed class MarketplaceService(MimukDbContext context, IActorContext act
     public async Task<List<MarketplaceOrder>> SellerOrdersAsync(CancellationToken cancellationToken = default)
     {
         var sellerUserId = await actor.GetUserIdAsync();
-        return await HistoryAsync(context.Orders.Where(x => x.Listing!.Seller!.UserId == sellerUserId), cancellationToken);
+        await using var db = context.CreateUnitOfWork();
+        var orders = db.Orders.Where(x => db.Sellers.Any(s => s.Id == x.SellerId && s.UserId == sellerUserId));
+        return await HistoryAsync(orders, cancellationToken);
     }
 
     public async Task<List<MarketplaceOrder>> AdminOrdersAsync(CancellationToken cancellationToken = default, int? limit = null)

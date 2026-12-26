@@ -493,6 +493,12 @@ namespace Mimuk.Web.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("AcceptedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("AcceptedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("BuyerId")
                         .HasColumnType("uuid");
 
@@ -502,6 +508,12 @@ namespace Mimuk.Web.Infrastructure.Migrations
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeliveredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DeliveredByUserId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("DeliveryStatus")
                         .HasColumnType("integer");
@@ -569,6 +581,10 @@ namespace Mimuk.Web.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OrderId", "EventType")
+                        .IsUnique()
+                        .HasFilter("\"EventType\" IN ('SimulatedPaymentConfirmed', 'SellerPayoutEligible')");
 
                     b.ToTable("financial_events", (string)null);
                 });

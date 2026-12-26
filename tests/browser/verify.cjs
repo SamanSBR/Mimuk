@@ -88,6 +88,7 @@ async function exercise({ admin, seller, buyer, guest }) {
       assert.ok((await order.innerText()).includes(value), value)
   }
   console.log('Confirmed once on all three dashboards')
+  if (process.argv.includes('--delivery')) await require('./mission-2d-delivery.cjs')({ buyer, seller, title, visit, button })
   await admin.locator('#banner-Title').fill(banner)
   await admin.locator('#banner-Body').fill('Explore ceramics, textiles and everyday objects from independent shops.')
   await admin.getByLabel('Publish this banner').check()

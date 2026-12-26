@@ -1,0 +1,28 @@
+Signed in admin
+Signed in seller
+Signed in buyer
+Created category Studio pottery my4oen9t
+Submitted listing, hidden before approval
+Approved, discovered, purchased /listing/f7d8ce9c-f73e-4569-97d3-1d419b98e61d
+Confirmed once on all three dashboards
+Delivery order /account/orders/c3f83c12-8353-4e29-96dd-88112832df90
+PASS delivery confirmation, awaiting acceptance, ineligible
+PASS explicit acceptance, completed history on both accounts, eligibility only
+PASS 64 delivery, acceptance and completed order layouts
+Published banner visible to guest
+Role boundaries, mobile search, theme and direction passed
+Signed out, challenged on /account/orders
+Signed out, challenged on /sell
+Signed out, challenged on /admin
+PASS private details, history, keep and cancel, reload
+PASS 16 responsive order layouts
+PASS countdown expired, reload kept payment unavailable
+PASS competing purchase blocked a stale open tab
+PASS draft saved and persisted; seller submitted for review
+PASS administrator rejected with reason; seller edited and resubmitted
+PASS administrator approved; buyer discovered and opened listing
+PASS homepage and search showed only the published lifecycle fixture
+PASS seller reserved and released; public search and direct route were hidden while reserved
+PASS buyer checkout marked listing sold; direct route became unavailable
+PASS seller archived second listing; public search and direct route were hidden
+PASS 64 responsive captures across 360, 390, 768, 1440 px, LTR/RTL, light/dark; no horizontal overflow

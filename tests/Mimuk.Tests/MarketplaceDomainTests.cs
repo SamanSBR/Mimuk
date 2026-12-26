@@ -111,11 +111,11 @@ public sealed class MarketplaceDomainTests
     public void Payout_becomes_eligible_only_after_delivery_acceptance()
     {
         var order = NewOrder();
-        Assert.Throws<DomainRuleException>(order.MarkDelivered);
+        Assert.Throws<DomainRuleException>(() => order.MarkDelivered(Guid.NewGuid(), DateTimeOffset.UtcNow));
         order.ConfirmPayment();
-        order.MarkDelivered();
+        order.MarkDelivered(Guid.NewGuid(), DateTimeOffset.UtcNow);
         Assert.Equal(SellerPayoutStatus.NotEligible, order.PayoutStatus);
-        order.AcceptDelivery();
+        order.AcceptDelivery(order.BuyerId, DateTimeOffset.UtcNow);
         Assert.Equal(OrderStatus.Completed, order.Status);
         Assert.Equal(SellerPayoutStatus.Eligible, order.PayoutStatus);
     }
@@ -129,9 +129,9 @@ public sealed class MarketplaceDomainTests
         Assert.Equal(PaymentStatus.Pending, order.PaymentStatus);
         var delivered = NewOrder();
         delivered.ConfirmPayment();
-        delivered.MarkDelivered();
+        delivered.MarkDelivered(Guid.NewGuid(), DateTimeOffset.UtcNow);
         delivered.DisputeStatus = DisputeStatus.Open;
-        Assert.Throws<DomainRuleException>(delivered.AcceptDelivery);
+        Assert.Throws<DomainRuleException>(() => delivered.AcceptDelivery(delivered.BuyerId, DateTimeOffset.UtcNow));
         Assert.Equal(SellerPayoutStatus.NotEligible, delivered.PayoutStatus);
         Assert.Equal(OrderStatus.Delivered, delivered.Status);
     }

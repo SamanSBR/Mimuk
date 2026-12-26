@@ -72,6 +72,8 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
         builder.Entity<FinancialEvent>(e =>
         {
             e.ToTable("financial_events");
+            e.HasIndex(x => new { x.OrderId, x.EventType }).IsUnique()
+                .HasFilter($"\"EventType\" IN ('{FinancialEvent.PaymentConfirmed}', '{FinancialEvent.PayoutEligible}')");
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.Property(x => x.EventType).HasMaxLength(80).IsRequired();
         });

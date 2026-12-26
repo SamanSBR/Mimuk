@@ -18,6 +18,19 @@ public sealed class PaymentRecord
 
 public sealed class FinancialEvent
 {
+    public const string PaymentConfirmed = "SimulatedPaymentConfirmed";
+    public const string PayoutEligible = "SellerPayoutEligible";
+
+    public static FinancialEvent EligibilityFor(PaymentRecord payment, DateTimeOffset acceptedAt) => new()
+    {
+        OrderId = payment.OrderId,
+        PaymentId = payment.Id,
+        EventType = PayoutEligible,
+        Amount = payment.Amount,
+        Currency = payment.Currency,
+        OccurredAtUtc = acceptedAt
+    };
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid OrderId { get; set; }
     public Guid PaymentId { get; set; }

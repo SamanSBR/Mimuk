@@ -1,0 +1,8 @@
+small { display: block; color: var(--muted); margin-block-start: .25rem; }
+.delivery-action { overflow-wrap: anywhere; }
+.delivery-action .button { margin-block: .2rem; }
+#order-filter { width: auto; max-width: 100%; }
+@media (max-width: 800px) {
+    .no-action { display: none; }
+    .delivery-action { grid-column: 1 / -1; }
+}

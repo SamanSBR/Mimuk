@@ -109,7 +109,9 @@ public sealed partial class PostgresTests : IAsyncLifetime
         Assert.Equal(500, await db.Listings.CountAsync());
         Assert.Equal(200, await db.Orders.CountAsync());
         Assert.Equal(100, await db.Payments.CountAsync());
-        Assert.Equal(70, await db.FinancialEvents.CountAsync());
+        Assert.Equal(70, await db.FinancialEvents.CountAsync(x => x.EventType == "SimulatedPaymentConfirmed"));
+        Assert.Equal(24, await db.FinancialEvents.CountAsync(x => x.EventType == "SellerPayoutEligible"));
+        Assert.Equal(94, await db.FinancialEvents.CountAsync());
         Assert.Equal(5, await db.CmsBanners.CountAsync());
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var admin = await users.FindByEmailAsync("admin@market.test");

@@ -1,0 +1,124 @@
+@inject MarketplaceService Marketplace
+
+<section class="admin-card seller-orders">
+    <div class="section-heading">
+        <div>
+            <h2>Seller dashboard</h2>
+            <p>Buyer acceptance makes an order eligible for payout. Mimuk does not send payouts.</p>
+        </div>
+        <button class="button" disabled="@busy" @onclick="RefreshAsync">Refresh orders</button>
+    </div>
+    <div class="form-actions">
+        <label for="order-filter">Order status</label>
+        <select id="order-filter" class="form-control" disabled="@busy" @bind="filter" @bind:after="Reset">
+            <option value="">All orders (@Orders.Count)</option>
+            @foreach (var state in new[] { OrderStatus.AwaitingDelivery, OrderStatus.Delivered, OrderStatus.Completed })
+            {
+                <option value="@state">@Label(state) (@Orders.Count(o => o.Status == state))</option>
+            }
+        </select>
+    </div>
+    @if (notice is not null) { <p role="status">@notice</p> }
+    @if (!Filtered.Any()) { <p class="product-meta">No orders to show.</p> }
+    else
+    {
+        <div class="table-wrap">
+            <table class="admin-table">
+                <thead><tr><th>Listing</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th><th>Settlement</th><th>Action</th></tr></thead>
+                <tbody>
+                @foreach (var order in Filtered)
+                {
+                    <tr @key="order.Id">
+                        <td data-label="Listing">
+                            @order.Listing?.Title
+                            <small>Order <bdi>@(order.Id.ToString("N")[..8])</bdi></small>
+                        </td>
+                        <td data-label="Order">@Label(order.Status)</td>
+                        <td data-label="Payment">@PaymentLabel(order)</td>
+                        <td data-label="Delivery">
+                            @Label(order.DeliveryStatus)
+                            @if (order.DeliveredAtUtc is { } delivered)
+                            {
+                                <small><bdi>@UtcLabel(delivered)</bdi></small>
+                            }
+                        </td>
+                        <td data-label="Total"><bdi>@order.Total.ToString("N2") @order.Currency</bdi></td>
+                        <td data-label="Settlement">
+                            @SettlementLabel(order.PayoutStatus)
+                            @if (order.AcceptedAtUtc is { } accepted)
+                            {
+                                <small><bdi>@UtcLabel(accepted)</bdi></small>
+                            }
+                        </td>
+                        @if (order.Status == OrderStatus.AwaitingDelivery && order.PaymentStatus == PaymentStatus.Confirmed &&
+                            order.PayoutStatus == SellerPayoutStatus.NotEligible && order.DisputeStatus == DisputeStatus.None)
+                        {
+                            <td data-label="Action" class="delivery-action">
+                                @if (pending == order.Id)
+                                {
+                                    <strong>Has the buyer received @order.Listing?.Title?</strong>
+                                    <button class="button primary" disabled="@busy" @onclick="() => DeliverAsync(order.Id)">Confirm delivery</button>
+                                    <button class="button" disabled="@busy" @onclick="Reset">Go back</button>
+                                }
+                                else
+                                {
+                                    <button class="button" disabled="@busy" @onclick="() => pending = order.Id">Record delivery</button>
+                                }
+                            </td>
+                        }
+                        else
+                        {
+                            <td class="no-action"></td>
+                        }
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public List<MarketplaceOrder> Orders { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+    private OrderStatus? filter;
+    private IEnumerable<MarketplaceOrder> Filtered => Orders.Where(x => filter is null || x.Status == filter);
+    private Guid? pending;
+    private bool busy;
+    private string? notice;
+
+    private void Reset()
+    {
+        pending = null;
+        notice = null;
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (busy) return;
+        Reset();
+        busy = true;
+        try { await OnChanged.InvokeAsync(); }
+        finally { busy = false; }
+    }
+
+    private async Task DeliverAsync(Guid id)
+    {
+        if (busy || pending != id) return;
+        busy = true;
+        Reset();
+        try
+        {
+            await Marketplace.RecordDeliveryAsync(id);
+            await OnChanged.InvokeAsync();
+            notice = Orders.SingleOrDefault(x => x.Id == id)?.Status == OrderStatus.Completed
+                ? "The buyer has already accepted delivery."
+                : "Delivery recorded. Only the buyer can accept it.";
+        }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException)
+        {
+            notice = ex.Message;
+        }
+        finally { busy = false; }
+    }
+}

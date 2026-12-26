@@ -147,35 +147,39 @@ public sealed class DemoDataSeeder(
 
         var orderIds = Enumerable.Range(0, 200).Select(i => Id($"order:{i}")).ToArray();
         var knownOrderIds = await db.Orders.Select(x => x.Id).ToHashSetAsync(cancellationToken);
-        var orders = new List<MarketplaceOrder>();
+        var orders = new Dictionary<Guid, MarketplaceOrder>();
         for (var i = 0; i < 200; i++)
         {
             if (knownOrderIds.Contains(orderIds[i])) continue;
             var listing = listingData[i % 360];
             var status = i < 70 ? (i % 3 == 0 ? OrderStatus.Completed : i % 3 == 1 ? OrderStatus.Delivered : OrderStatus.AwaitingDelivery)
                 : i < 100 ? OrderStatus.Expired : OrderStatus.Cancelled;
-            var paymentStatus = i < 70 ? PaymentStatus.Confirmed : i < 85 ? PaymentStatus.Failed : i < 100 ? PaymentStatus.Pending : PaymentStatus.Pending;
             var order = new MarketplaceOrder
             {
                 Id = orderIds[i], ListingId = listing.Id, BuyerId = buyerUsers[i % buyerUsers.Count].Id,
                 SellerId = sellers[i % sellers.Count].Id, Total = listing.Price, Currency = listing.Currency,
-                Status = status, PaymentStatus = paymentStatus,
-                DeliveryStatus = i < 70 ? (status == OrderStatus.Completed ? DeliveryStatus.Accepted : status == OrderStatus.Delivered ? DeliveryStatus.Delivered : DeliveryStatus.AwaitingSeller) : DeliveryStatus.NotStarted,
-                PayoutStatus = status == OrderStatus.Completed ? SellerPayoutStatus.Eligible : SellerPayoutStatus.NotEligible,
+                Status = i < 70 ? OrderStatus.Created : status,
+                PaymentStatus = i is >= 70 and < 85 ? PaymentStatus.Failed : PaymentStatus.Pending,
                 ExpiresAtUtc = Epoch.AddDays(250 + i % 110).AddMinutes(15),
                 CreatedAtUtc = Epoch.AddDays(250 + i % 110)
             };
-            orders.Add(order);
+            if (i < 70) order.ConfirmPayment();
+            if (status is OrderStatus.Delivered or OrderStatus.Completed)
+                order.MarkDelivered(sellers[i % sellers.Count].UserId, order.CreatedAtUtc.AddDays(1));
+            if (status == OrderStatus.Completed)
+                order.AcceptDelivery(order.BuyerId, order.CreatedAtUtc.AddDays(2));
+            orders.Add(order.Id, order);
         }
-        db.Orders.AddRange(orders);
-        await db.SaveChangesAsync(cancellationToken);
+        // Save new orders and their payment and eligibility records together.
+        db.Orders.AddRange(orders.Values);
 
         var knownPaymentIds = await db.Payments.Select(x => x.Id).ToHashSetAsync(cancellationToken);
         for (var i = 0; i < 100; i++)
         {
             var id = Id($"payment:{i}");
             if (knownPaymentIds.Contains(id)) continue;
-            var order = await db.Orders.SingleAsync(x => x.Id == orderIds[i], cancellationToken);
+            var order = orders.GetValueOrDefault(orderIds[i])
+                ?? await db.Orders.SingleAsync(x => x.Id == orderIds[i], cancellationToken);
             var status = i < 70 ? PaymentStatus.Confirmed : i < 85 ? PaymentStatus.Failed : PaymentStatus.Pending;
             var payment = new PaymentRecord
             {
@@ -188,9 +192,15 @@ public sealed class DemoDataSeeder(
                 db.FinancialEvents.Add(new FinancialEvent
                 {
                     Id = Id($"financial-event:{i}"), OrderId = order.Id, PaymentId = id,
-                    EventType = "SimulatedPaymentConfirmed", Amount = payment.Amount, Currency = payment.Currency,
+                    EventType = FinancialEvent.PaymentConfirmed, Amount = payment.Amount, Currency = payment.Currency,
                     OccurredAtUtc = payment.CreatedAtUtc
                 });
+            if (order.AcceptedAtUtc is { } accepted && orders.ContainsKey(order.Id))
+            {
+                var eligibility = FinancialEvent.EligibilityFor(payment, accepted);
+                eligibility.Id = Id($"payout-eligibility:{i}");
+                db.FinancialEvents.Add(eligibility);
+            }
         }
 
         for (var i = 0; i < 5; i++)
