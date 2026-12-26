@@ -6,10 +6,10 @@ namespace Mimuk.Web.Modules.Media;
 
 public static class MediaAccess
 {
-    public static async Task<IResult> OwnerPreviewAsync(Guid id,string variant,MimukDbContext db,IMediaStorage storage,HttpContext context,IActorContext actor)
+    public static async Task<IResult> OwnerPreviewAsync(Guid id,string variant,MimukDbContext db,IMediaStorage storage,HttpContext context)
     {
         if(context.User.Identity?.IsAuthenticated != true)return Results.NotFound();
-        var user=await actor.GetUserIdAsync();
+        if(!Guid.TryParse(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,out var user))return Results.NotFound();
         return await ReadAsync(id,variant,db.MediaAssets.Where(a=>a.Status!=MediaStatus.Removed&&
             (a.OwnerId==user||context.User.IsInRole("Administrator"))&&a.Listings.Any(l=>l.ListingId!=Guid.Empty)),storage,context);
     }

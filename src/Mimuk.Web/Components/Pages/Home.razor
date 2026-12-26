@@ -38,7 +38,7 @@
         <div class="section-heading"><div><h2>Freshly found</h2><p>New pieces from sellers worth knowing.</p></div><a href="/search">View all ↗</a></div>
         @if (listings.Count > 0)
         {
-            <div class="product-grid">@foreach (var listing in listings) { <ProductCard Listing="listing" CoverId="covers.GetValueOrDefault(listing.Id)" /> }</div>
+            <div class="product-grid">@foreach (var listing in listings) { <ProductCard Listing="listing" CoverId="covers.GetValueOrDefault(listing.Id)" CoverLookupComplete="true" /> }</div>
         }
         else
         {

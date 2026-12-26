@@ -68,10 +68,7 @@
             <label for="listing-condition">Condition</label><InputText id="listing-condition" class="form-control" @bind-Value="draft.Condition" />
             <label for="listing-price">Price (EUR)</label><InputNumber id="listing-price" class="form-control" @bind-Value="draft.Price" />
             <ValidationSummary />
-            <label for="listing-images">Product photos</label><InputFile id="listing-images" OnChange="SelectImages" multiple accept="image/jpeg,image/png,image/webp" capture="environment" />
-            <p class="product-meta">Up to 10 photos, 10 MB each. Upload begins when you submit.</p>
-            @foreach (var image in selectedImages) { <span class="status-pill">@image.Name</span> }
-            @if (uploading) { <p role="status">Uploading @uploadProgress of @selectedImages.Count photos…</p> }
+            <p class="product-meta">Add and manage up to 10 photos after the listing is saved.</p>
             <div class="callout">Auctions and negotiated offers are planned for a later phase. Mimuk currently supports fixed-price listings.</div>
             <div class="form-actions"><button class="button primary" type="submit" disabled="@uploading">Submit for approval</button></div>
             @if (message is not null) { <p class="success-text" role="status">@message</p> }
@@ -82,9 +79,7 @@
 
 @code {
     private SellerProfile? seller;
-    private List<IBrowserFile> selectedImages = [];
     private bool uploading;
-    private int uploadProgress;
     private sealed record Photo(Guid ListingId, Guid AssetId, string Title);
     private List<Photo> photos = [];
     private string? replacementMessage;
@@ -103,11 +98,6 @@
         finally { uploading = false; }
     }
 
-    private void SelectImages(InputFileChangeEventArgs e)
-    {
-        error = e.FileCount > 10 ? "Select at most 10 photos." : null;
-        selectedImages = e.FileCount > 10 ? [] : e.GetMultipleFiles(10).ToList();
-    }
     private List<CatalogCategory> categories = [];
     private List<MarketplaceOrder> sellerOrders = [];
     private List<Listing> managedListings = [];
@@ -145,20 +135,13 @@
         {
 
             var listing = await Listings.SubmitAsync(new Listing { CategoryId = draft.CategoryId, Title = draft.Title, Description = draft.Description, Condition = draft.Condition, Price = draft.Price, Currency = "EUR" });
-            uploading = true; uploadProgress = 0;
+            uploading = true;
             managedListings.Insert(0, listing);
-            message = "Listing saved. Uploads can be retried from its photo manager.";
-            foreach (var file in selectedImages)
-            {
-                await using var stream = file.OpenReadStream(MediaProcessor.MaxBytes);
-                await Media.UploadAsync(listing.Id, stream, file.Size);
-                uploadProgress++;
-            }
-            selectedImages = []; uploading = false;
-            message = "Your listing is waiting for administrator approval.";
+            uploading = false;
+            message = "Listing saved. Add photos in its manager. Failed photos can be retried there.";
             draft = new ListingDraft();
         }
-        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or InvalidDataException or IOException) { error = ex.Message + " Your listing was kept. Use its photo manager to retry."; uploading = false; }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or InvalidDataException or IOException) { error = ex.Message; uploading = false; }
     }
 
     private sealed class SellerApplication

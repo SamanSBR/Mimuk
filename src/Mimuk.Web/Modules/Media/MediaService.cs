@@ -16,29 +16,39 @@ public sealed class MediaService(DbContextOptions<MimukDbContext> options, IActo
     internal static Task LockAsync(MimukDbContext db, CancellationToken ct) =>
         db.Database.ExecuteSqlRawAsync("LOCK TABLE listing_media, media_assets IN SHARE ROW EXCLUSIVE MODE", ct);
 
+    private static Task LockListingAsync(MimukDbContext db,Guid listingId,CancellationToken ct)=>
+        db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({listingId.ToString("N")},0))",ct);
+
     public Task<MediaAsset> UploadAsync(Guid listingId, Stream stream, long length, CancellationToken ct = default) =>
-        UploadCore(listingId, null, stream, length, ct);
+        UploadCore(listingId, null, Guid.NewGuid(), stream, length, ct);
+    public Task<MediaAsset> UploadAsync(Guid listingId, Guid clientUploadId, Stream stream, long length, CancellationToken ct = default) =>
+        UploadCore(listingId, null, clientUploadId, stream, length, ct);
 
     public Task<MediaAsset> ReplaceAsync(Guid listingId, Guid original, Stream stream, long length, CancellationToken ct = default) =>
-        UploadCore(listingId, original, stream, length, ct);
+        UploadCore(listingId, original, Guid.NewGuid(), stream, length, ct);
 
-    private async Task<MediaAsset> UploadCore(Guid listingId, Guid? original, Stream stream, long length, CancellationToken ct)
+    private async Task<MediaAsset> UploadCore(Guid listingId, Guid? original, Guid clientUploadId, Stream stream, long length, CancellationToken ct)
     {
         var user = await actor.GetUserIdAsync();
         await using var db = new MimukDbContext(options);
         await RequireOwner(db, listingId, user, ct);
+        if(await db.MediaAssets.SingleOrDefaultAsync(x=>x.OwnerId==user&&x.ClientUploadId==clientUploadId,ct) is { } existing)
+        {
+            if(!await db.ListingMedia.AnyAsync(x=>x.ListingId==listingId&&x.AssetId==existing.Id,ct))throw new DomainRuleException("Upload key already belongs to another listing.");
+            return existing;
+        }
         if (original.HasValue && !await db.ListingMedia.AnyAsync(x => x.ListingId == listingId &&
             x.AssetId == original && x.Asset.OwnerId == user && x.Asset.Status == MediaStatus.Approved, ct))
             throw new DomainRuleException("Select an approved photo on this listing.");
         var (width, height, variants) = await processor.ProcessAsync(stream, length, ct);
-        var asset = new MediaAsset { OwnerId = user, StorageKey = Guid.NewGuid().ToString("N"), Width = width,
+        var asset = new MediaAsset { OwnerId = user, ClientUploadId=clientUploadId, StorageKey = Guid.NewGuid().ToString("N"), Width = width,
             Height = height, ByteCount = variants.Values.Sum(x => (long)x.Length), ReplacesAssetId = original };
         // A durable reservation ties interrupted filesystem writes to this database.
         db.MediaAudit.Add(new MediaAudit { Id = Guid.ParseExact(asset.StorageKey, "N"),
             AssetId = asset.Id, ActorId = user, Action = "UploadStarted" });
         await db.SaveChangesAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockAsync(db, ct);
+        await LockListingAsync(db,listingId,ct);
         await RequireOwner(db, listingId, user, ct);
         var links = await db.ListingMedia.Include(x => x.Asset).Where(x => x.ListingId == listingId).ToListAsync(ct);
         if (original.HasValue)
@@ -71,19 +81,16 @@ public sealed class MediaService(DbContextOptions<MimukDbContext> options, IActo
         var user = await actor.GetUserIdAsync();
         await using var db = new MimukDbContext(options);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockAsync(db, ct);
+        await LockListingAsync(db,listingId,ct);
         await RequireOwner(db, listingId, user, ct);
         var links = await db.ListingMedia.Include(x => x.Asset).Where(x => x.ListingId == listingId).ToListAsync(ct);
         if (links.Count != ordered.Count || ordered.Distinct().Count() != ordered.Count ||
             links.Any(x => x.Asset.OwnerId != user || !ordered.Contains(x.AssetId)) || !ordered.Contains(coverId))
             throw new DomainRuleException("Image order is incomplete.");
         var cover = links.Single(x => x.AssetId == coverId).Asset;
-        if (cover.Status != MediaStatus.Approved && (cover.ReplacesAssetId != null ||
-            await db.Listings.AnyAsync(x => x.Id == listingId && x.Status == ListingStatus.Published, ct)))
-            throw new DomainRuleException("A public cover must be approved.");
-        foreach (var link in links) { link.Position = -link.Position - 1; link.IsCover = false; }
+        foreach (var link in links) { link.Position = -link.Position - 1; link.IsRequestedCover = false; if(cover.Status==MediaStatus.Approved)link.IsCover = false; }
         await db.SaveChangesAsync(ct);
-        foreach (var link in links) { link.Position = ordered.ToList().IndexOf(link.AssetId); link.IsCover = link.AssetId == coverId; }
+        foreach (var link in links) { link.Position = ordered.ToList().IndexOf(link.AssetId); if(cover.Status==MediaStatus.Approved)link.IsCover=link.AssetId==coverId;else link.IsRequestedCover=link.AssetId==coverId; }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
@@ -94,7 +101,9 @@ public sealed class MediaService(DbContextOptions<MimukDbContext> options, IActo
         var user = await actor.GetUserIdAsync();
         await using var db = new MimukDbContext(options);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockAsync(db, ct);
+        var linkIds=await db.ListingMedia.Where(x=>x.AssetId==assetId).Select(x=>x.ListingId).OrderBy(x=>x).ToListAsync(ct);
+        foreach(var listing in linkIds)await LockListingAsync(db,listing,ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({assetId.ToString("N")},1))",ct);
         var asset = await db.MediaAssets.Include(x => x.Listings).SingleAsync(x => x.Id == assetId, ct);
         if (asset.Status != MediaStatus.Pending) throw new DomainRuleException("Image is not pending review.");
         if (!approve && (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500))
@@ -112,6 +121,7 @@ public sealed class MediaService(DbContextOptions<MimukDbContext> options, IActo
                 if (file.Length == 0) throw new InvalidDataException("Missing image data.");
             }
             if (bytes != asset.ByteCount) throw new InvalidDataException("Incomplete image data.");
+            if(link.IsRequestedCover){foreach(var other in await db.ListingMedia.Where(x=>x.ListingId==link.ListingId&&x.AssetId!=asset.Id).ToListAsync(ct)){other.IsCover=false;other.IsRequestedCover=false;}link.IsRequestedCover=false;await db.SaveChangesAsync(ct);link.IsCover=true;}
             if (asset.ReplacesAssetId is Guid original)
             {
                 var old = await db.MediaAssets.Include(x => x.Listings).SingleAsync(x => x.Id == original, ct);
@@ -127,7 +137,8 @@ public sealed class MediaService(DbContextOptions<MimukDbContext> options, IActo
                 link.IsCover = slot.IsCover;
             }
         }
-        else await Unlink(db, asset.Listings.ToArray(), ct);
+        // Keep the listing association for moderation history and seller recovery. Public reads
+        // still fail because every public route requires Approved status.
         asset.Status = approve ? MediaStatus.Approved : MediaStatus.Rejected;
         asset.RejectionReason = approve ? null : reason!.Trim();
         Audit(db, asset, user, asset.Status.ToString());

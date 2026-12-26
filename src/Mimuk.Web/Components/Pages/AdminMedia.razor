@@ -14,15 +14,18 @@
     @foreach (var asset in assets)
     {
       <article class="admin-card" @key="asset.Id">
+        @if (asset.Status == MediaStatus.Pending && asset.ReplacesAssetId is Guid original)
+        {
+          <div class="replacement-comparison"><figure><img src="/admin/media/@original/card" alt="Current approved original" /><figcaption>Current approved image</figcaption></figure><span aria-hidden="true">→</span><figure><img src="/admin/media/@asset.Id/card" alt="Proposed replacement" /><figcaption>Proposed replacement</figcaption></figure></div>
+        }
         @if (asset.Status != MediaStatus.Removed) { <img src="/admin/media/@asset.Id/card" alt="Media preview" width="240" height="180" /> }
         @if (asset.Status != MediaStatus.Removed)
         {
           <button class="button secondary small" @onclick="() => Remove(asset.Id)">Remove</button>
         }
-        @if (asset.ReplacesAssetId != null) { <p>Replaces @asset.ReplacesAssetId</p> }
-        <p><strong>@asset.Status</strong> · @asset.Width × @asset.Height · @asset.ByteCount.ToString("N0") bytes</p>
-        <p>Owner @asset.OwnerId · @asset.CreatedAtUtc.ToString("d")</p>
-        @foreach (var link in asset.Listings) { <p>Listing @link.ListingId</p> }
+        <p><strong>@asset.Status</strong>@(asset.RejectionReason is null ? "" : $" · {asset.RejectionReason}") · @asset.Width × @asset.Height · @asset.ByteCount.ToString("N0") bytes</p>
+        <p>Seller @sellerNames.GetValueOrDefault(asset.OwnerId,"Seller details unavailable") · @asset.CreatedAtUtc.ToString("d")</p>
+        @foreach (var link in asset.Listings) { <p>@(listingNames.GetValueOrDefault(link.ListingId,"Listing unavailable")) @(link.IsCover ? "· Cover" : "")</p> }
         @if (asset.Status == MediaStatus.Pending)
         {
           <button class="button primary small" @onclick="() => Review(asset.Id, true)">Approve</button>
@@ -43,6 +46,8 @@
   private string? error;
   private int page, total;
   private long bytes;
+  private Dictionary<Guid,string> sellerNames=[];
+  private Dictionary<Guid,string> listingNames=[];
   protected override async Task OnInitializedAsync() => await LoadAsync();
   private async Task LoadAsync()
   {
@@ -52,6 +57,11 @@
     total = await result.CountAsync();
     bytes = await Db.MediaAssets.SumAsync(x => (long?)x.ByteCount) ?? 0;
     assets = await result.OrderByDescending(x => x.CreatedAtUtc).Skip(page * 24).Take(24).ToListAsync();
+    var listingIds=assets.SelectMany(x=>x.Listings).Select(x=>x.ListingId).Distinct().ToArray();
+    var info=await Db.Listings.AsNoTracking().Where(x=>listingIds.Contains(x.Id)).Select(x=>new {x.Id,x.Title,SellerUserId=x.Seller!.UserId,Shop=x.Seller.StoreName,Email=x.Seller.User!.Email}).ToListAsync();
+    listingNames=info.ToDictionary(x=>x.Id,x=>x.Title);
+    var owners=assets.Select(x=>x.OwnerId).Distinct().ToArray();
+    sellerNames=await Db.Sellers.AsNoTracking().Where(x=>owners.Contains(x.UserId)).Select(x=>new {x.UserId,x.StoreName,Email=x.User!.Email}).ToDictionaryAsync(x=>x.UserId,x=>$"{x.StoreName} ({x.Email})");
   }
   private async Task Remove(Guid id)
   {

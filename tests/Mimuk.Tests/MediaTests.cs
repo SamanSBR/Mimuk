@@ -1,3 +1,4 @@
+using Npgsql;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -17,6 +18,17 @@ namespace Mimuk.Tests;
 public class MediaProcessorTests
 {
     internal static byte[] Chart => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "chart.png"));
+
+    [Fact]
+    public async Task Progress_stream_reports_monotonic_percentages_through_completion()
+    {
+        var updates=new List<int>();
+        await using var stream=new ProgressReadStream(new MemoryStream(new byte[101]),101,p=>{updates.Add(p);return Task.CompletedTask;});
+        await stream.CopyToAsync(Stream.Null);
+        Assert.NotEmpty(updates);
+        Assert.Equal(100,updates[^1]);
+        Assert.Equal(updates.Order(),updates);
+    }
 
     [Fact]
     public async Task Rejects_invalid_truncated_unsupported_and_oversize_inputs()
@@ -51,6 +63,23 @@ public sealed partial class PostgresTests
     {
         public Task<Guid> GetUserIdAsync() => Task.FromResult(id);
         public Task<bool> IsAdministratorAsync() => Task.FromResult(admin);
+    }
+
+    [PostgresFact]
+    public async Task Independent_listing_uploads_report_throughput_and_observed_lock_waits()
+    {
+        var root=Directory.CreateTempSubdirectory();
+        try
+        {
+            using var scope=app.Services.CreateScope();var options=scope.ServiceProvider.GetRequiredService<DbContextOptions<MimukDbContext>>();
+            await using var db=new MimukDbContext(options);await db.Database.MigrateAsync();var owner=Guid.NewGuid();var seller=new SellerProfile{User=new ApplicationUser{Id=owner},Status=SellerStatus.Approved};var category=new CatalogCategory{Name="Perf",Slug="perf"};
+            var listings=Enumerable.Range(0,4).Select(i=>new Listing{Seller=seller,Category=category,Title=$"Perf {i} {Guid.NewGuid():N}",Description="Perf",Condition="New",Price=1,Currency="EUR",Status=ListingStatus.Draft}).ToArray();db.Add(seller);db.Add(category);db.AddRange(listings);await db.SaveChangesAsync();
+            var cfg=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{{"Media:Root",root.FullName}}).Build();var storage=new LocalMediaStorage(cfg,app.Environment);var service=new MediaService(options,new MediaActor(owner),storage,new());var bytes=MediaProcessorTests.Chart;
+            using var monitor=new NpgsqlConnection(db.Database.GetConnectionString());await monitor.OpenAsync();var sw=System.Diagnostics.Stopwatch.StartNew();var tasks=listings.Select(l=>service.UploadAsync(l.Id,Guid.NewGuid(),new MemoryStream(bytes),bytes.Length)).ToArray();var waits=0;var max=0;
+            while(tasks.Any(t=>!t.IsCompleted)){await using var cmd=new NpgsqlCommand("select count(*) from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid() and wait_event_type='Lock'",monitor);var count=Convert.ToInt32(await cmd.ExecuteScalarAsync());if(count>0){waits++;max=Math.Max(max,count);}await Task.Delay(2);}
+            await Task.WhenAll(tasks);sw.Stop();Console.WriteLine($"MEDIA_PERF independent_uploads=4 elapsed_ms={sw.Elapsed.TotalMilliseconds:F1} observed_lock_samples={waits} max_waiting_sessions={max}");Assert.Equal(4,await db.ListingMedia.CountAsync());
+        }
+        finally{root.Delete(true);}
     }
 
     [PostgresFact]
@@ -92,6 +121,12 @@ public sealed partial class PostgresTests
 
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Upload(buyer));
             var first = await Upload(seller);
+            var retryKey=Guid.NewGuid();
+            var retryOne=await seller.UploadAsync(listing.Id,retryKey,new MemoryStream(png),png.Length);
+            var retryTwo=await seller.UploadAsync(listing.Id,retryKey,new MemoryStream(png),png.Length);
+            Assert.Equal(retryOne.Id,retryTwo.Id);
+            await seller.DetachAsync(listing.Id,retryOne.Id);
+            await admin.RemoveAsync(retryOne.Id);
             Assert.Equal(owner, first.OwnerId);
             await Hidden(first.Id);
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => buyer.RemoveAsync(first.Id));
@@ -99,6 +134,11 @@ public sealed partial class PostgresTests
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => seller.ModerateAsync(first.Id, true, null));
             var http = new DefaultHttpContext();
             Assert.IsType<NotFound>(await MediaAccess.PreviewAsync(first.Id, "card", db, storage, http));
+            http.User=new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,owner.ToString())],"test"));
+            var ownerPreview=Assert.IsType<FileStreamHttpResult>(await MediaAccess.OwnerPreviewAsync(first.Id,"card",db,storage,http));
+            await ownerPreview.FileStream.DisposeAsync();
+            http.User=new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,Guid.NewGuid().ToString())],"test"));
+            Assert.IsType<NotFound>(await MediaAccess.OwnerPreviewAsync(first.Id,"card",db,storage,http));
             http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Administrator")], "test"));
             var preview = Assert.IsType<FileStreamHttpResult>(await MediaAccess.PreviewAsync(first.Id, "card", db, storage, http));
             Assert.Contains("no-store", http.Response.Headers.CacheControl.ToString());
@@ -113,6 +153,13 @@ public sealed partial class PostgresTests
             Assert.True(ordered[0].IsCover);
             await seller.DetachAsync(listing.Id, second.Id);
             Assert.True((await db.ListingMedia.AsNoTracking().SingleAsync(x=>x.AssetId==first.Id)).IsCover);
+            var pendingCover=await Upload(seller);
+            await seller.ReorderAsync(listing.Id,[first.Id,pendingCover.Id],pendingCover.Id);
+            Assert.True((await db.ListingMedia.AsNoTracking().SingleAsync(x=>x.AssetId==pendingCover.Id)).IsRequestedCover);
+            Assert.True((await db.ListingMedia.AsNoTracking().SingleAsync(x=>x.AssetId==first.Id)).IsCover);
+            await admin.ModerateAsync(pendingCover.Id,true,null);
+            Assert.True((await db.ListingMedia.AsNoTracking().SingleAsync(x=>x.AssetId==pendingCover.Id)).IsCover);
+            await seller.DetachAsync(listing.Id,pendingCover.Id);
             Task<MediaAsset> Replace() => seller.ReplaceAsync(listing.Id, first.Id, new MemoryStream(png), png.Length);
             var rejected = await Replace();
             await Visible(first.Id);
@@ -137,13 +184,13 @@ public sealed partial class PostgresTests
             await admin.ModerateAsync(replacement.Id, true, null);
             await Hidden(first.Id);
             await Visible(replacement.Id);
-            Assert.True((await db.ListingMedia.AsNoTracking().SingleAsync()).IsCover);
+            Assert.True((await db.ListingMedia.AsNoTracking().SingleAsync(x=>x.AssetId==replacement.Id)).IsCover);
             await Assert.ThrowsAsync<DomainRuleException>(() => admin.ModerateAsync(first.Id, true, null));
 
             // Force a real transaction failure after variant writes.
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE media_audit ADD CONSTRAINT fail_upload CHECK (\"Action\" <> 'Uploaded') NOT VALID");
             await Assert.ThrowsAsync<DbUpdateException>(() => Upload(seller));
-            Assert.Equal(4, await db.MediaAssets.CountAsync());
+            Assert.Equal(6, await db.MediaAssets.CountAsync());
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE media_audit DROP CONSTRAINT fail_upload");
             var interrupted = Guid.NewGuid().ToString("N");
             var foreign = Guid.NewGuid().ToString("N");
@@ -155,7 +202,7 @@ public sealed partial class PostgresTests
             Assert.Empty(await storage.CleanupAsync(db, true));
             foreach (var file in root.GetFiles("*", SearchOption.AllDirectories)) file.LastWriteTimeUtc = DateTime.UtcNow.AddDays(-2);
             var report = await storage.CleanupAsync(db);
-            Assert.Equal(4, report.Count);
+            Assert.Equal(6, report.Count);
             Assert.Contains(interrupted, report);
             Assert.DoesNotContain(foreign, report);
             Assert.Contains(first.StorageKey, report);
@@ -175,7 +222,7 @@ public sealed partial class PostgresTests
             db.ListingMedia.Remove(staleLink);
             await db.SaveChangesAsync();
             Assert.Equal(replacement.StorageKey, Assert.Single(await storage.CleanupAsync(db, true)));
-            Assert.Empty(await db.ListingMedia.ToListAsync());
+            Assert.Equal(rejected.Id,Assert.Single(await db.ListingMedia.Select(x=>x.AssetId).ToListAsync()));
         }
         finally { root.Delete(true); }
     }

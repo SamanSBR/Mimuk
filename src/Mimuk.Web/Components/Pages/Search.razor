@@ -8,7 +8,7 @@
     <form method="get" action="/search" class="search-box"><span class="search-icon" aria-hidden="true">⌕</span><input name="q" value="@Query" placeholder="Search listings" aria-label="Search listings" /><button class="button primary" type="submit">Search</button></form>
     <div class="section-heading"><div><h2>@(string.IsNullOrWhiteSpace(Query) ? "All discoveries" : $"Results for ‘{Query}’")</h2><p>@listings.Count listings to explore</p></div></div>
     @if (listings.Count == 0) { <div class="empty-state"><h2>No matches just yet</h2><p>Try a broader search, or check back as new sellers join Mimuk.</p></div> }
-    else { <div class="product-grid">@foreach (var listing in listings) { <ProductCard Listing="listing" CoverId="covers.GetValueOrDefault(listing.Id)" /> }</div> }
+    else { <div class="product-grid">@foreach (var listing in listings) { <ProductCard Listing="listing" CoverId="covers.GetValueOrDefault(listing.Id)" CoverLookupComplete="true" /> }</div> }
 </div>
 
 @code {

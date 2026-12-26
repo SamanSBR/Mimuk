@@ -76,6 +76,7 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
         {
             e.ToTable("media_assets");
             e.HasIndex(x => x.StorageKey).IsUnique();
+            e.HasIndex(x => new { x.OwnerId, x.ClientUploadId }).IsUnique();
             e.HasIndex(x => new { x.OwnerId, x.Status });
             e.Property(x => x.StorageKey).HasMaxLength(80);
             e.Property(x => x.ContentType).HasMaxLength(40);
@@ -86,6 +87,7 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
             e.ToTable("listing_media");
             e.HasKey(x => new { x.ListingId, x.AssetId });
             e.HasIndex(x => new { x.ListingId, x.Position }).IsUnique();
+            e.HasIndex(x => x.ListingId).IsUnique().HasFilter("\"IsRequestedCover\"").HasDatabaseName("IX_listing_media_requested_cover");
             e.HasIndex(x => x.ListingId).IsUnique().HasFilter("\"IsCover\"").HasDatabaseName("IX_listing_media_cover");
             e.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Asset).WithMany(x => x.Listings).HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);

@@ -5,6 +5,7 @@ public sealed class MediaAsset
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid OwnerId { get; set; }
+    public Guid ClientUploadId { get; set; }
     public Guid? ReplacesAssetId { get; set; }
     public string StorageKey { get; set; } = "";
     public string ContentType { get; set; } = "image/webp";
@@ -23,6 +24,7 @@ public sealed class ListingMedia
     public MediaAsset Asset { get; set; } = null!;
     public int Position { get; set; }
     public bool IsCover { get; set; }
+    public bool IsRequestedCover { get; set; }
 }
 public sealed class MediaAudit
 {

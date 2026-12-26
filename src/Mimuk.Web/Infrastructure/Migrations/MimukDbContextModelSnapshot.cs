@@ -378,6 +378,9 @@ namespace Mimuk.Web.Infrastructure.Migrations
                     b.Property<bool>("IsCover")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsRequestedCover")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Position")
                         .HasColumnType("integer");
 
@@ -404,6 +407,9 @@ namespace Mimuk.Web.Infrastructure.Migrations
 
                     b.Property<long>("ByteCount")
                         .HasColumnType("bigint");
+
+                    b.Property<Guid>("ClientUploadId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("ContentType")
                         .IsRequired()
@@ -440,6 +446,9 @@ namespace Mimuk.Web.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId", "ClientUploadId")
                         .IsUnique();
 
                     b.HasIndex("OwnerId", "Status");

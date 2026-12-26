@@ -48,7 +48,7 @@ public sealed class LocalMediaStorage(IConfiguration configuration, IWebHostEnvi
             .Select(a => new { a.Id, a.Status, a.StorageKey, a.ByteCount, Linked = a.Listings.Any() }).ToListAsync(ct);
         foreach (var asset in records)
         {
-            if (asset.Linked == (asset.Status is MediaStatus.Removed or MediaStatus.Rejected))
+            if ((asset.Status == MediaStatus.Removed && asset.Linked) || (asset.Status is MediaStatus.Pending or MediaStatus.Approved && !asset.Linked))
                 warnings.Add($"Review listing links for {asset.Id} ({asset.Status})");
             try
             {
