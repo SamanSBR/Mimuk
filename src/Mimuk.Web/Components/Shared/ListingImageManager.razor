@@ -1,0 +1,65 @@
+@implements IAsyncDisposable
+@inject Mimuk.Web.Modules.Media.MediaService Media
+@inject DbContextOptions<MimukDbContext> Options
+@inject IJSRuntime JS
+
+<section class="image-manager" aria-label="Listing photos">
+  <div class="section-heading"><div><h3>@Title</h3><p>@assets.Count / 10 photos · Cover marked on image</p></div></div>
+  <label class="image-dropzone" @ondragover:preventDefault @ondrop="DropFiles" @ondrop:preventDefault>
+    <span>Choose or drop photos</span>
+    <InputFile multiple accept="image/jpeg,image/png,image/webp" capture="environment" OnChange="SelectFiles" />
+  </label>
+  @if (files.Count > 0) { <button class="button primary small" disabled="@busy" @onclick="UploadAll">Upload selected (@files.Count)</button> }
+  @if (notice is not null) { <p role="status">@notice</p> }
+  @if (error is not null) { <p role="alert" class="error-text">@error</p> }
+  <div class="image-manager-grid">
+    @foreach (var item in assets)
+    {
+      <article class="managed-image" draggable="true" @ondragstart="() => dragged = item.AssetId" @ondragover:preventDefault @ondrop="() => DropOn(item.AssetId)" @ondrop:preventDefault @key="item.AssetId">
+        @if (item.Status == MediaStatus.Approved) { <img src="/media/@item.AssetId/card" alt="@Title" loading="lazy" width="480" height="360" /> }
+        else { <img src="/media/private/@item.AssetId/card" alt="Pending private preview" loading="lazy" width="480" height="360" /> }
+        <div class="managed-image-meta"><span class="status-pill">@(item.IsCover ? "Cover · " : "")@item.Status</span>
+          <div class="image-actions"><button class="button secondary small" aria-label="Move left" disabled="@(assets.IndexOf(item)==0 || busy)" @onclick="() => Move(item,-1)">←</button><button class="button secondary small" aria-label="Move right" disabled="@(assets.IndexOf(item)==assets.Count-1 || busy)" @onclick="() => Move(item,1)">→</button>
+          <button class="button secondary small" disabled="@(item.Status != MediaStatus.Approved || item.IsCover || busy)" @onclick="() => SetCover(item)">Make cover</button>
+          <button class="button secondary small" disabled="@busy" @onclick="() => Replace(item)">Replace</button>
+          <button class="button secondary small" disabled="@busy" @onclick="() => Remove(item)">Remove</button></div>
+        </div>
+      </article>
+    }
+  </div>
+</section>
+@code {
+  [Parameter, EditorRequired] public Guid ListingId { get; set; }
+  [Parameter] public string Title { get; set; } = "Product photos";
+  private sealed class Item { public Guid AssetId; public MediaStatus Status; public bool IsCover; }
+  private List<Item> assets=[];
+  private List<IBrowserFile> files=[];
+  private Guid? dragged;
+  private bool busy;
+  private string? notice,error;
+  private bool dropReady;
+  private IJSObjectReference? module;
+  protected override async Task OnAfterRenderAsync(bool firstRender){if(!dropReady){module=await JS.InvokeAsync<IJSObjectReference>("import","/media-manager.js");await module.InvokeVoidAsync("bindDrop");dropReady=true;}}
+  public async ValueTask DisposeAsync(){if(module is not null)await module.DisposeAsync();}
+  protected override async Task OnParametersSetAsync() => await Load();
+  private async Task Load()
+  {
+    await using var db=new MimukDbContext(Options);
+    assets=await db.ListingMedia.AsNoTracking().Where(x=>x.ListingId==ListingId).OrderBy(x=>x.Position)
+      .Select(x=>new Item { AssetId=x.AssetId,Status=x.Asset.Status,IsCover=x.IsCover }).ToListAsync();
+  }
+  private void SelectFiles(InputFileChangeEventArgs e) { error=null; files=e.GetMultipleFiles(10).ToList(); if(assets.Count+files.Count>10){files=[];error="A listing can have up to 10 photos.";} }
+  private Task DropFiles(DragEventArgs e) => Task.CompletedTask;
+  private async Task UploadAll()
+  {
+    busy=true; var failed=new List<IBrowserFile>();
+    foreach(var file in files){try{await using var stream=file.OpenReadStream(MediaProcessor.MaxBytes);await Media.UploadAsync(ListingId,stream,file.Size);notice=$"Uploaded {file.Name}. Awaiting review.";}catch(Exception ex) when(ex is IOException or InvalidDataException or DomainRuleException){failed.Add(file);error=$"{file.Name}: {ex.Message}";}}
+    files=failed;await Load();busy=false;
+  }
+  private async Task Move(Item item,int delta){var i=assets.IndexOf(item);var next=i+delta;if(next<0||next>=assets.Count)return;(assets[i],assets[next])=(assets[next],assets[i]);await Persist();}
+  private async Task DropOn(Guid target){if(dragged is not Guid id||id==target)return;var from=assets.FindIndex(x=>x.AssetId==id);var to=assets.FindIndex(x=>x.AssetId==target);var item=assets[from];assets.RemoveAt(from);assets.Insert(to,item);dragged=null;await Persist();}
+  private async Task SetCover(Item item){if(item.Status!=MediaStatus.Approved)return;foreach(var x in assets)x.IsCover=x==item;await Persist();}
+  private async Task Persist(){var cover=assets.FirstOrDefault(x=>x.IsCover)?.AssetId??assets.FirstOrDefault(x=>x.Status==MediaStatus.Approved)?.AssetId;if(cover is null){notice="Pending images cannot be the public cover.";await Load();return;}try{await Media.ReorderAsync(ListingId,assets.Select(x=>x.AssetId).ToArray(),cover.Value);notice="Photo order saved.";await Load();}catch(Exception ex) when(ex is DomainRuleException or UnauthorizedAccessException){error=ex.Message;await Load();}}
+  private async Task Replace(Item item){var file=files.FirstOrDefault();if(file is null){notice="Choose a new photo first, then select Replace.";return;}try{await using var stream=file.OpenReadStream(MediaProcessor.MaxBytes);await Media.ReplaceAsync(ListingId,item.AssetId,stream,file.Size);files.Remove(file);notice="Replacement sent for review. The approved photo remains visible.";await Load();}catch(Exception ex) when(ex is IOException or InvalidDataException or DomainRuleException){error=ex.Message;}}
+  private async Task Remove(Item item){if(!await JS.InvokeAsync<bool>("confirm","Remove this photo from the listing?"))return;await Media.DetachAsync(ListingId,item.AssetId);await Load();}
+}

@@ -62,6 +62,7 @@ app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapGet("/media/{id:guid}/{variant}", MediaAccess.PublicAsync);
+app.MapGet("/media/private/{id:guid}/{variant}", MediaAccess.OwnerPreviewAsync).RequireAuthorization();
 app.MapGet("/admin/media/{id:guid}/{variant}", MediaAccess.PreviewAsync)
     .RequireAuthorization(policy => policy.RequireRole("Administrator"));
 app.MapStaticAssets();

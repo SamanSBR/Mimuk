@@ -105,6 +105,14 @@ public sealed partial class PostgresTests
             await preview.FileStream.DisposeAsync();
             await admin.ModerateAsync(first.Id, true, null);
             await Visible(first.Id);
+            var second = await Upload(seller);
+            await admin.ModerateAsync(second.Id, true, null);
+            await seller.ReorderAsync(listing.Id, [second.Id, first.Id], second.Id);
+            var ordered = await db.ListingMedia.AsNoTracking().Where(x=>x.ListingId==listing.Id).OrderBy(x=>x.Position).ToListAsync();
+            Assert.Equal(second.Id, ordered[0].AssetId);
+            Assert.True(ordered[0].IsCover);
+            await seller.DetachAsync(listing.Id, second.Id);
+            Assert.True((await db.ListingMedia.AsNoTracking().SingleAsync(x=>x.AssetId==first.Id)).IsCover);
             Task<MediaAsset> Replace() => seller.ReplaceAsync(listing.Id, first.Id, new MemoryStream(png), png.Length);
             var rejected = await Replace();
             await Visible(first.Id);
@@ -135,7 +143,7 @@ public sealed partial class PostgresTests
             // Force a real transaction failure after variant writes.
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE media_audit ADD CONSTRAINT fail_upload CHECK (\"Action\" <> 'Uploaded') NOT VALID");
             await Assert.ThrowsAsync<DbUpdateException>(() => Upload(seller));
-            Assert.Equal(3, await db.MediaAssets.CountAsync());
+            Assert.Equal(4, await db.MediaAssets.CountAsync());
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE media_audit DROP CONSTRAINT fail_upload");
             var interrupted = Guid.NewGuid().ToString("N");
             var foreign = Guid.NewGuid().ToString("N");
@@ -147,7 +155,7 @@ public sealed partial class PostgresTests
             Assert.Empty(await storage.CleanupAsync(db, true));
             foreach (var file in root.GetFiles("*", SearchOption.AllDirectories)) file.LastWriteTimeUtc = DateTime.UtcNow.AddDays(-2);
             var report = await storage.CleanupAsync(db);
-            Assert.Equal(3, report.Count);
+            Assert.Equal(4, report.Count);
             Assert.Contains(interrupted, report);
             Assert.DoesNotContain(foreign, report);
             Assert.Contains(first.StorageKey, report);

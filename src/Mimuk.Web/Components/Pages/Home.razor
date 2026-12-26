@@ -38,7 +38,7 @@
         <div class="section-heading"><div><h2>Freshly found</h2><p>New pieces from sellers worth knowing.</p></div><a href="/search">View all ↗</a></div>
         @if (listings.Count > 0)
         {
-            <div class="product-grid">@foreach (var listing in listings) { <ProductCard Listing="listing" /> }</div>
+            <div class="product-grid">@foreach (var listing in listings) { <ProductCard Listing="listing" CoverId="covers.GetValueOrDefault(listing.Id)" /> }</div>
         }
         else
         {
@@ -55,6 +55,7 @@
 
 @code {
     private List<Listing> listings = [];
+    private Dictionary<Guid,Guid?> covers=[];
     private List<CatalogCategory> categories = [];
     private CmsBanner? banner;
 
@@ -64,6 +65,7 @@
         await using var scope = Scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
         listings = await services.GetRequiredService<MarketplaceService>().BrowseListingsAsync();
+        if(listings.Count>0){var ids=listings.Select(x=>x.Id).ToArray();covers=await services.GetRequiredService<MimukDbContext>().ListingMedia.AsNoTracking().Where(x=>ids.Contains(x.ListingId)&&x.IsCover&&x.Asset.Status==MediaStatus.Approved).ToDictionaryAsync(x=>x.ListingId,x=>(Guid?)x.AssetId);}
         categories = await services.GetRequiredService<MimukDbContext>().Categories.AsNoTracking().Where(x => x.IsActive && x.ParentId == null).OrderBy(x => x.SortOrder).Take(8).ToListAsync();
         banner = await services.GetRequiredService<CmsService>().GetPublishedBannerAsync(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
     }

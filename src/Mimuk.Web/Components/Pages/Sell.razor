@@ -35,6 +35,13 @@
             @if (sellerOrders.Count == 0) { <p class="product-meta">Orders will appear here after a buyer checks out.</p> }
             else { <div class="table-wrap"><table class="admin-table"><thead><tr><th>Listing</th><th>Order</th><th>Payment</th><th>Delivery</th><th>Total</th></tr></thead><tbody>@foreach (var order in sellerOrders) { <tr><td data-label="Listing">@order.Listing?.Title</td><td data-label="Order">@Label(order.Status)</td><td data-label="Payment">@order.PaymentStatus</td><td data-label="Delivery">@Label(order.DeliveryStatus)</td><td data-label="Total">@order.Total.ToString("N2") @order.Currency</td></tr> }</tbody></table></div> }
         </section>
+        @foreach (var listing in managedListings)
+        {
+            <details class="listing-photo-panel" @key="listing.Id">
+                <summary>@listing.Title <span class="status-pill">@listing.Status</span></summary>
+                <ListingImageManager ListingId="listing.Id" Title="@listing.Title" />
+            </details>
+        }
         @if (photos.Count > 0)
         {
             <section class="form-card">
@@ -103,6 +110,7 @@
     }
     private List<CatalogCategory> categories = [];
     private List<MarketplaceOrder> sellerOrders = [];
+    private List<Listing> managedListings = [];
     private SellerApplication application = new();
     private ListingDraft draft = new();
     private string? message;
@@ -115,6 +123,8 @@
         if (seller?.Status == SellerStatus.Approved)
         {
             sellerOrders = await Marketplace.SellerOrdersAsync();
+            managedListings = await Db.Listings.AsNoTracking().Where(x => x.SellerId == seller.Id)
+                .OrderByDescending(x => x.CreatedAtUtc).Take(10).ToListAsync();
             photos = await (from link in Db.ListingMedia
                             join listing in Db.Listings on link.ListingId equals listing.Id
                             where listing.SellerId == seller.Id && listing.Status == ListingStatus.Published &&
@@ -133,8 +143,11 @@
     {
         try
         {
+
             var listing = await Listings.SubmitAsync(new Listing { CategoryId = draft.CategoryId, Title = draft.Title, Description = draft.Description, Condition = draft.Condition, Price = draft.Price, Currency = "EUR" });
             uploading = true; uploadProgress = 0;
+            managedListings.Insert(0, listing);
+            message = "Listing saved. Uploads can be retried from its photo manager.";
             foreach (var file in selectedImages)
             {
                 await using var stream = file.OpenReadStream(MediaProcessor.MaxBytes);
@@ -145,7 +158,7 @@
             message = "Your listing is waiting for administrator approval.";
             draft = new ListingDraft();
         }
-        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or InvalidDataException or IOException) { error = ex.Message; uploading = false; }
+        catch (Exception ex) when (ex is DomainRuleException or UnauthorizedAccessException or InvalidDataException or IOException) { error = ex.Message + " Your listing was kept. Use its photo manager to retry."; uploading = false; }
     }
 
     private sealed class SellerApplication

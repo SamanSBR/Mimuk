@@ -19,9 +19,11 @@
 
 @code {
     [Parameter, EditorRequired] public Listing Listing { get; set; } = default!;
+    [Parameter] public Guid? CoverId { get; set; }
     private Guid? coverId;
     protected override async Task OnParametersSetAsync()
     {
+        if(CoverId.HasValue){coverId=CoverId;return;}
         await using var db = new MimukDbContext(Options);
         coverId = await db.ListingMedia.AsNoTracking()
             .Where(x => x.ListingId == Listing.Id && x.Asset.Status == Mimuk.Web.Modules.Media.MediaStatus.Approved)

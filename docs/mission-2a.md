@@ -42,3 +42,11 @@ Both Chromium workflows passed. The listing was published before testing pending
 ## Remaining work
 
 Listing submission precedes photo upload, so a failed batch can leave a pending listing and earlier successful photos. Mission 2A.2 should prioritize retry on the existing listing, scoped locking under concurrent load, batched card queries and an explicit retention policy for rejected and legacy files. Seller ordering controls, cover picker, byte progress, gallery enhancements, audit viewer, licensed photography and the full visual matrix remain outside this verification.
+
+## Mission 2A.2 progress
+
+The seller page now retains failed listing submissions and exposes a per-listing photo manager after refresh. Managers support multi-select, camera/gallery input, file drop, retry by reselecting files, reorder by drag or buttons, approved cover selection, replacement and confirmed removal. Ordering is written through the existing transactional ReorderAsync operation. Seller previews of pending uploads use an authenticated owner preview route. Product cards on the homepage and search receive cover IDs from one batch lookup per page. The detail gallery includes selected thumbnails, keyboard navigation, Escape, swipe and click-to-zoom controls.
+
+Release build and all 21 PostgreSQL-backed tests pass. Existing Chromium marketplace regression and Mission 2A media moderation browser workflow pass. Representative seller screenshots at four viewport widths are in output/playwright/mission-2a2.
+
+This mission is not fully accepted against every requested criterion. The manager does not yet expose per-file transfer byte progress, immediate local previews or a robust per-file retry status model. The acceptance run did not execute five visually distinct uploads with a forced failed transfer, nor the complete RTL, theme and fullscreen interaction matrix. Replacement comparison and seller/listing names in the admin queue remain limited. Database query count was reduced from one cover query per card to one batch query per page, but before/after wall-clock timing and independent-listing lock contention were not benchmarked. Mission 2A.3 should complete these acceptance gaps before treating the photography experience as production-ready.
