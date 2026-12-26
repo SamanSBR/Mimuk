@@ -86,19 +86,32 @@ app.MapGet("/favicon.ico", () => Results.Redirect("/mimuk.svg"));
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
+var seed = args.Contains("--seed-demo-data", StringComparer.Ordinal);
+var adopt = args.Contains("--adopt-baseline", StringComparer.Ordinal);
+if ((seed || adopt) && !app.Environment.IsDevelopment())
+    throw new InvalidOperationException("Demo seeding and legacy adoption require Development.");
+if (adopt && seed)
+    throw new InvalidOperationException("Adopt the baseline separately before seeding.");
+
 if (app.Environment.IsDevelopment())
 {
-    if (args.Contains("--seed-demo-data", StringComparer.Ordinal) &&
-        !args.Contains("--confirm-demo-seed", StringComparer.Ordinal))
+    if (seed && !args.Contains("--confirm-demo-seed", StringComparer.Ordinal))
         throw new InvalidOperationException("Demo seeding is additive and idempotent. Repeat with --confirm-demo-seed to confirm writing demo records to the configured Development database.");
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<MimukDbContext>();
-    await db.Database.EnsureCreatedAsync();
+    if (adopt)
+    {
+        await LegacyBaseline.AdoptAsync(db);
+        Console.WriteLine("Schema matched. Baseline recorded. Run dotnet ef database update for any subsequent migrations.");
+        return;
+    }
+    if ((await db.Database.GetPendingMigrationsAsync()).Any())
+        throw new InvalidOperationException("Migrations pending. See README for legacy adoption or run dotnet ef database update --project src/Mimuk.Web.");
     var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
     foreach (var role in new[] { "Administrator", "Seller", "Buyer" })
         if (!await roles.RoleExistsAsync(role)) await roles.CreateAsync(new IdentityRole<Guid>(role));
 
-    if (args.Contains("--seed-demo-data", StringComparer.Ordinal))
+    if (seed)
     {
         var seeder = new Mimuk.Web.Infrastructure.Seeding.DemoDataSeeder(
             db,

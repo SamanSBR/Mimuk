@@ -43,7 +43,7 @@ Administrator creates a category, seller submits a fixed-price listing, administ
 
 ## Implementation notes
 
-- PostgreSQL is configured with EF Core. Development startup creates the initial schema with `EnsureCreated`; this is intentionally a local convenience and is not a production schema migration strategy.
+- PostgreSQL is configured with EF Core. Apply versioned migrations explicitly. See the README for adoption of the previous development schema.
 - The application has service-level checks for seller ownership, administrator-only moderation and CMS writes, buyer-only payment, server-side price snapshots, one payment record per order, and unique payment idempotency keys.
 - The simulated provider confirms immediately. The local browser experience labels this clearly and does not process funds.
 - The browser pages currently use Persian/English locale selection and direction, and structured homepage banners. Full resource-based translation, physical-device review, and complete admin modules remain work items.
