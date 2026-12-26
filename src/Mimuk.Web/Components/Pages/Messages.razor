@@ -1,0 +1,76 @@
+@page "/messages"
+@page "/messages/{Id:guid}"
+@page "/messages/new/{Listing:guid}"
+@attribute [Authorize]
+@inherits ChatView
+<PageTitle>@T("Messages","پیام‌ها") | Mimuk</PageTitle>
+<div class="messages @(Id != null || Listing != null ? "active" : "")">
+    <section class="inbox">
+        <h1>@T("Messages","پیام‌ها")</h1>
+        <form @onsubmit="Reset" @onsubmit:preventDefault>
+            <input type="search" maxlength="120" placeholder="@T("Search conversations","جستجوی گفتگوها")" aria-label="@T("Search conversations","جستجوی گفتگوها")" @bind="search" @bind:event="oninput" @bind:after="Reset" />
+            <button type="button" aria-pressed="@unread.ToString().ToLowerInvariant()" @onclick="Toggle">@T("Unread","خوانده نشده")</button>
+        </form>
+        @if (filter != null)
+        {
+            <button class="filter" @onclick="() => Filter(null)"><bdi>@filter.Title</bdi> ×</button>
+        }
+        @if (Offline) { <button @onclick="RefreshAsync">@T("Retry","تلاش دوباره")</button> }
+        <div class="threads">
+            @foreach (var row in rows)
+            {
+                <div class="thread" @key="row.Id">
+                    <a href="/messages/@row.Id" aria-current="@(Id == row.Id ? "page" : null)">
+                        <ChatThumb Row="row" />
+                        <div>
+                            <strong><bdi>@row.Name</bdi> <small>#@row.Other.ToString("N")[..6]</small></strong>
+                            <span class="thread-title"><bdi>@row.Title</bdi> @Status(row)</span>
+                            <span dir="auto">@row.Preview</span>
+                        </div>
+                        @if (row.Unread > 0) { <em>@row.Unread</em> }
+                    </a>
+                    <button title="@T("Filter by this listing","فقط این آگهی")" aria-label="@T("Filter by this listing","فقط این آگهی")" @onclick="() => Filter(row)">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 5h16M5 10h10M8 15h4"/></svg>
+                    </button>
+                </div>
+            }
+            @if (rows.Count == 0 && ready) { <p>@T("No conversations here yet.","هنوز گفتگویی وجود ندارد.")</p> }
+            @if (more) { <button @onclick="Next">@T("More conversations","گفتگوهای بیشتر")</button> }
+        </div>
+    </section>
+    @if ((Id ?? Listing) is Guid key)
+    {
+        <ChatRoom @key="(key, Listing != null)" Target="key" Draft="@(Listing != null)" />
+    }
+    else
+    {
+        <div class="choose">@T("Choose a conversation","یک گفتگو را انتخاب کنید")</div>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+    [Parameter] public Guid? Listing { get; set; }
+    private List<ThreadInfo> rows = [];
+    private ThreadInfo? filter;
+    private string search = "";
+    private bool unread, ready, more;
+    private int pages = 1;
+    private Task Reset() { pages = 1; return RefreshAsync(); }
+    private Task Toggle() { unread = !unread; return Reset(); }
+    private Task Filter(ThreadInfo? value) { filter = value; return Reset(); }
+    private Task Next() { pages++; return RefreshAsync(); }
+    protected override async Task LoadAsync()
+    {
+        var result = new List<ThreadInfo>();
+        for (var i = 0; i < pages; i++)
+        {
+            var batch = await Chat.InboxAsync(search, unread, filter?.ListingId, result.LastOrDefault()?.Latest ?? long.MaxValue);
+            result.AddRange(batch);
+            more = batch.Count == MessagingService.PageSize;
+            if (!more) break;
+        }
+        rows = result;
+        ready = true;
+    }
+}

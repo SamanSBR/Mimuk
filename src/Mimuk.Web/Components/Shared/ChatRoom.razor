@@ -1,0 +1,198 @@
+@inherits ChatView
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject ILogger<ChatRoom> Logger
+
+<section class="room" aria-label="@T("Conversation","گفتگو")">
+    <header>
+        <a class="chat-back" href="/messages" aria-label="@T("Back to messages","بازگشت به پیام‌ها")">←</a>
+        @if (row is not null)
+        {
+            <ChatThumb Row="row" />
+            <div>
+                <strong><bdi>@row.Name</bdi></strong>
+                <span><bdi>@row.Title</bdi></span>
+                <small><bdi>@row.Price.ToString("N2") @row.Currency</bdi> · @Status(row)</small>
+            </div>
+            @if (row.Id != Guid.Empty)
+            {
+                <button aria-expanded="@menu.ToString().ToLowerInvariant()" aria-label="@T("Conversation options","گزینه‌های گفتگو")" @onclick="() => menu = !menu">•••</button>
+            }
+        }
+    </header>
+    @if (Offline) { <button @onclick="RefreshAsync">@T("Retry","تلاش دوباره")</button> }
+    @if (row == null)
+    {
+        <p>@(loaded ? T("Conversation unavailable","گفتگو در دسترس نیست") : "…")</p>
+    }
+    else
+    {
+        @if (menu)
+        {
+            <div class="chat-tools">
+                <button @onclick="() => Moderate(!row.BlockedByMe)">@(row.BlockedByMe ? T("Unblock","رفع مسدودی") : T("Block user","مسدود کردن کاربر"))</button>
+                <button disabled="@row.Reported" @onclick="() => Moderate(null)">@(row.Reported ? T("Reported","گزارش شد") : T("Report conversation","گزارش گفتگو"))</button>
+            </div>
+        }
+        <chat-history @ref="history" tabindex="0" role="log" aria-label="@T("Messages","پیام‌ها")">
+            @if (older) { <button disabled="@fetching" @onclick="Older">@T("Earlier messages","پیام‌های قبلی")</button> }
+            @foreach (var m in messages)
+            {
+                <article @key="m.Id" data-message="@m.Id" class="@(m.SenderId == Me ? "mine" : "")">
+                    <div dir="auto">@m.Body</div>
+                    <small><time datetime="@m.SentUtc.ToString("O")">@m.SentUtc.ToString("MMM d · HH:mm") UTC</time>
+                        @if (m.SenderId == Me) { @(m.Id <= row.Seen ? T("Read","خوانده شد") : T("Sent","ارسال شد")) }
+                    </small>
+                </article>
+            }
+        </chat-history>
+        @if (error != null) { <div role="alert">@error</div> }
+        @if (!row.Writable)
+        {
+            <p>@(row.Blocked ? T("Messaging blocked","پیام‌رسانی مسدود است") : T("This conversation is read-only.","این گفتگو فقط خواندنی است."))</p>
+        }
+        else
+        {
+            @if (messages.Count == 0)
+            {
+                <div class="starters">
+                    @foreach (var suggestion in Suggestions)
+                    {
+                        <button disabled="@sending" @onclick="() => Suggest(suggestion)">@suggestion</button>
+                    }
+                </div>
+            }
+            <form class="composer" @onsubmit="Send" @onsubmit:preventDefault>
+                <textarea @ref="input" dir="auto" rows="2" maxlength="2000" aria-label="@T("Message","پیام")" placeholder="@T("Write a message…","پیام بنویسید…")" disabled="@sending" @bind="text" @bind:event="oninput" @bind:after="Edit"></textarea>
+                <button class="button primary" disabled="@(sending || string.IsNullOrWhiteSpace(text))">@(sending ? T("Sending…","در حال ارسال") : failed ? T("Retry","تلاش دوباره") : T("Send","ارسال"))</button>
+            </form>
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public Guid Target { get; set; }
+    [Parameter] public bool Draft { get; set; }
+    private ThreadInfo? row;
+    private readonly List<ChatMessage> messages = [];
+    private bool focus, loaded, older, fetching, sending, failed, menu;
+    private string text = "";
+    private string? error;
+    private Guid attempt = Guid.NewGuid();
+    private ElementReference history, input;
+    private DotNetObjectReference<ChatRoom>? reference;
+    private long acknowledged;
+    private static string[] Suggestions => [
+        T("Is this still available?", "هنوز موجوده؟"),
+        T("Is the price negotiable?", "قیمت قابل مذاکره است؟"),
+        T("Can I see more details?", "می‌شه جزئیات بیشتری ببینم؟"),
+        T("Where can we meet?", "کجا می‌تونیم همدیگه رو ببینیم؟")];
+
+    protected override async Task LoadAsync()
+    {
+        var next = await Chat.OpenAsync(Target, Draft);
+        if (next != null && next.Latest > (messages.LastOrDefault()?.Id ?? 0))
+        {
+            do
+            {
+                var batch = await Chat.HistoryAsync(next.Id, after: messages.LastOrDefault()?.Id ?? 0);
+                if (messages.Count == 0) older = batch.Count == MessagingService.PageSize;
+                if (batch.Count == 0) break;
+                messages.AddRange(batch);
+            } while (messages[^1].Id < next.Latest && !Disposed);
+        }
+        row = next;
+        loaded = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (row == null || Disposed) return;
+        reference ??= DotNetObjectReference.Create(this);
+        try
+        {
+            await JS.InvokeVoidAsync("MimukChat.attach", history, reference);
+            if (focus && row.Writable)
+            {
+                focus = false;
+                await input.FocusAsync(preventScroll: true);
+            }
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    [JSInvokable]
+    public async Task Seen(string last)
+    {
+        if (Disposed || row == null || !long.TryParse(last, out var through) || through <= acknowledged ||
+            through != messages.LastOrDefault()?.Id) return;
+        try { await Chat.ReadAsync(row.Id, through); acknowledged = through; }
+        catch (Exception ex) { Logger.LogWarning(ex, "Read receipt failed"); }
+    }
+
+    private async Task Older()
+    {
+        if (fetching || row == null) return;
+        fetching = true;
+        try
+        {
+            var batch = await Chat.HistoryAsync(row.Id, messages[0].Id);
+            messages.InsertRange(0, batch);
+            older = batch.Count == MessagingService.PageSize;
+        }
+        catch (Exception ex) { Failure(ex); }
+        finally { fetching = false; }
+    }
+
+    private void Edit() { failed = false; attempt = Guid.NewGuid(); error = null; }
+    private async Task Suggest(string value)
+    {
+        text = value;
+        Edit();
+        await input.FocusAsync();
+    }
+
+    private async Task Send()
+    {
+        if (sending || row == null || string.IsNullOrWhiteSpace(text)) return;
+        sending = true;
+        try
+        {
+            var id = await Chat.SendAsync(row.ListingId, row.Other, row.Id, attempt, text);
+            focus = !Draft;
+            text = "";
+            Edit();
+            if (Draft && !Disposed) Nav.NavigateTo($"/messages/{id}", replace: true);
+        }
+        catch (Exception ex)
+        {
+            failed = true;
+            Failure(ex);
+            await RefreshAsync();
+        }
+        finally { sending = false; }
+    }
+
+    private async Task Moderate(bool? block)
+    {
+        try { await Chat.ModerateAsync(row!.Id, block); error = null; }
+        catch (Exception ex) { Failure(ex); }
+    }
+
+    private void Failure(Exception ex)
+    {
+        Logger.LogWarning(ex, "Chat action failed");
+        error = ex switch
+        {
+            ChatRateException => T("Please wait a minute and retry.","یک دقیقه صبر کنید و دوباره تلاش کنید."),
+            DomainRuleException => T("Check your message (1–2000 characters).","پیام را بررسی کنید (۱ تا ۲۰۰۰ نویسه)."),
+            _ => T("Could not complete this action. Please retry.","انجام نشد. دوباره تلاش کنید.")
+        };
+    }
+
+    public override void Dispose()
+    {
+        reference?.Dispose();
+        base.Dispose();
+    }
+}

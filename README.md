@@ -52,6 +52,8 @@ For future changes, run `dotnet ef migrations add ChangeName --project src/Mimuk
 
 ## Verification
 
+See [Mission 3A listing conversations](docs/mission-3a.md) for messaging policies, migration notes, and browser evidence.
+
 See [Mission 2D delivery and settlement integrity](docs/mission-2d.md), the [Mission 2C order lifecycle and verification](docs/mission-2c.md), [Mission 1C results](docs/mission-1c.md), [browser run instructions](tests/browser/README.md), and [screenshot gallery](output/playwright/mission-1c/index.html).
 
 ## Architecture

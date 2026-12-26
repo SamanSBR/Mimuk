@@ -1,0 +1,28 @@
+Passed!  - Failed:     0, Passed:    68, Skipped:     0, Total:    68, Duration: 1 m 8 s - Mimuk.Tests.dll (net10.0)
+  Mimuk.Web -> /home/sami/Mimuk/src/Mimuk.Web/bin/Release/net10.0/Mimuk.Web.dll
+  Mimuk.Tests -> /home/sami/Mimuk/tests/Mimuk.Tests/bin/Release/net10.0/Mimuk.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.52
+No changes have been made to the model since the last migration.
+Test run for /home/sami/Mimuk/tests/Mimuk.Tests/bin/Release/net10.0/Mimuk.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+Results File: /tmp/m3after.trx
+
+Passed!  - Failed:     0, Passed:    72, Skipped:     0, Total:    72, Duration: 1 m 15 s - Mimuk.Tests.dll (net10.0)
+PASS draft, live inbox, refresh persistence, cross-tab read and receipt ed90805b-16e8-54f9-ea3f-ea7ea36e6583
+PASS seller reply, unauthorized route, two buyers, filters and search
+WebSocket connections before and after 2 3
+PASS interrupted websocket, automatic recovery and single delivery
+PASS 28 screenshots, long English and Persian, mixed directions, escaped HTML
+PASS reduced viewport, older page anchor, no jump for incoming message
+PASS report, block, unblock
+PASS Reserved history and composer state
+PASS Sold history and composer state
+PASS Unavailable history and composer state
+Inbox median 32.31 ms, p95 40.13 ms
+History median 13.97 ms, p95 22.99 ms
+Unread badge median 36.04 ms, p95 40.83 ms

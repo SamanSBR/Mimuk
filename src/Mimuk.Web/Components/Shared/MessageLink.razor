@@ -1,0 +1,11 @@
+@inherits ChatView
+<a class="message-link" href="/messages" aria-label="@($"{T("Messages","پیام‌ها")} ({count})")" title="@T("Messages","پیام‌ها")">
+    <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        <path d="M7 18 3 21V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4Z M7 9h10 M7 13h6"/>
+    </svg>
+    @if (count > 0) { <span aria-live="polite">@count</span> }
+</a>
+@code {
+    private int count;
+    protected override async Task LoadAsync() => count = await Chat.UnreadAsync();
+}

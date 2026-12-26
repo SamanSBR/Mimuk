@@ -1,3 +1,5 @@
+using Mimuk.Web.Modules.Messaging;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Mimuk.Web.Components;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +33,11 @@ var connectionString = builder.Configuration.GetConnectionString("Mimuk")
 builder.Services.AddMarketplaceIdentity(builder.Environment, connectionString);
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<IActorContext, BlazorActorContext>();
+builder.Services.AddScoped<MessagingService>();
+builder.Services.AddSingleton<ChatNotifications>();
+builder.Services.AddScoped<ChatCircuit>();
+builder.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<ChatCircuit>());
+builder.Services.AddOptions<MessagingOptions>().BindConfiguration("Messaging").Validate(o => o.MessagesPerMinute > 0).ValidateOnStart();
 builder.Services.AddScoped<ListingService>();
 builder.Services.AddScoped<MarketplaceService>();
 builder.Services.AddSingleton(TimeProvider.System);

@@ -1,0 +1,62 @@
+.message-link { position:relative; display:grid; place-items:center; min-width:40px; min-height:44px }
+.message-link span,.thread em { border-radius:20px; padding:2px 6px; background:var(--accent-dark); color:white; font: bold 12px/16px sans-serif }
+.message-link span { position:absolute; inset-block-start:0; inset-inline-end:-2px }
+.app-shell:has(.messages) .site-footer { display:none }
+.messages { display:grid; grid-template-columns:minmax(320px,34%) minmax(0,1fr); height:var(--chat-height,calc(100dvh - 78px)); max-width:1240px; margin:auto; background:var(--surface); border-inline:1px solid var(--line) }
+.messages :is(input,textarea,button) { color:inherit; border:1px solid var(--line); background:var(--surface); padding:10px 12px; border-radius:14px; min-width:0; min-height:44px }
+.messages button { cursor:pointer }
+.messages button:disabled { opacity:.65; cursor:default }
+.messages button[aria-pressed=true],.messages button:hover:not(:disabled),.thread:has([aria-current]),.thread:hover { background:var(--sage) }
+.messages :focus-visible { outline:2px solid var(--olive); outline-offset:-2px }
+.messages :is(p,h1) { margin:16px; overflow-wrap:anywhere }
+.messages h1 { font-size:24px }
+.inbox,.room { min-height:0; display:flex; flex-direction:column; min-width:0 }
+.inbox { border-inline-end:1px solid var(--line) }
+.messages form,.chat-tools,.starters { display:flex; padding:10px 14px; gap:8px; align-items:center }
+.inbox form { padding-top:0; font-size:14px }
+.inbox input,.composer textarea { flex:1; font-size:16px; resize:none; background:var(--paper) }
+.threads,chat-history { overflow:auto; overscroll-behavior:contain; flex:1 }
+.thread,.thread a,.room header { display:flex; align-items:center; gap:10px; min-width:0 }
+.thread,.room header { border-block:1px solid var(--line); border-top:none }
+.thread { gap:0 }
+.thread a { flex:1; padding:15px 0; padding-inline-start:14px }
+.thread a>div,.room header>div { min-width:0; flex:1 }
+.thread :is(span,strong),.room header :is(span,strong),.filter { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.thread span,.room header span { font-size:14px; margin-block:3px }
+.thread span:last-child,.messages small { color:color-mix(in srgb,var(--ink) 70%,var(--surface)); font-weight:400 }
+.messages .chat-thumb { flex:none; width:48px; height:48px; display:grid; place-items:center; object-fit:cover; background:var(--sage); color:var(--olive); border-radius:12px }
+.messages :is(.thread,header) button,.chat-back { background:transparent; border:none; display:grid; place-items:center; min-width:44px; min-height:44px }
+.choose { display:grid; place-items:center; color:var(--olive); background:var(--paper) }
+.room header { padding:10px 12px }
+.chat-back { display:none; font-size:24px }
+[dir=rtl] .chat-back { transform:scaleX(-1) }
+chat-history { position:relative; overflow-anchor:none; padding:12px clamp(12px,3vw,34px); background:var(--paper) }
+chat-history article { background:var(--surface); width:fit-content; max-width:85%; border-radius:16px; border-end-start-radius:4px; padding:10px 14px; margin-block:8px; overflow-wrap:anywhere }
+chat-history article div { white-space:pre-wrap; unicode-bidi:plaintext; line-height:1.55 }
+chat-history article.mine { background:var(--sage); margin-inline-start:auto; border-radius:16px; border-end-end-radius:4px }
+chat-history small { display:block; font-size:12px; margin-top:5px }
+chat-history button { display:block; margin:auto }
+.starters { flex-wrap:wrap; padding-bottom:0; overflow:auto; max-height:30%; font-size:14px }
+.starters button { color:var(--olive) }
+.composer { padding-bottom:max(12px,env(safe-area-inset-bottom)) !important }
+.messages .composer button { background:var(--accent-dark); color:white }
+.messages .composer button:hover:not(:disabled) { background:var(--accent) }
+.room [role=alert] { padding:8px 14px; font-weight:bold }
+@media(max-width:800px) {
+  .messages { grid-template-columns:minmax(0,1fr); height:calc(100dvh - 110px) }
+  .messages.active { position:fixed; inset:0; z-index:10; height:var(--chat-height,100dvh) }
+  body:has(.messages.active) { overflow:hidden }
+  .messages.active .inbox,.choose { display:none }
+  .chat-back { display:grid }
+  .room header { gap:6px; padding:8px 4px }
+}
+@media(max-width:400px) {
+  .topbar:has(.message-link) .brand span:last-child { display:none }
+  .inbox form { font-size:13px }
+}
+.thread .thread-title { display:flex; gap:6px; align-items:baseline }
+.thread-title bdi { text-overflow:ellipsis; overflow:hidden }
+chat-history time { margin-inline-end:6px }
+.messages .thread strong { display:flex; gap:5px; align-items:baseline }
+.thread strong bdi { text-overflow:ellipsis; overflow:hidden }
+.messages .composer textarea:disabled { opacity:.8 }

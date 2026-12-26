@@ -1,0 +1,11 @@
+@if (Row.Thumb is Guid thumb)
+{
+    <img class="chat-thumb" src="/media/@thumb/thumb" width="48" height="48" alt="" />
+}
+else
+{
+    <span class="chat-thumb" aria-hidden="true">◉</span>
+}
+@code {
+    [Parameter, EditorRequired] public ThreadInfo Row { get; set; } = null!;
+}

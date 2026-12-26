@@ -28,6 +28,15 @@
                 <div class="detail-price">@listing.Price.ToString("N2") @listing.Currency</div>
                 <div class="detail-panel">
                     <strong>Sold by @(listing.Seller?.StoreName ?? "Mimuk seller")</strong>
+                    <AuthorizeView>
+                        <Authorized>
+                            @if (context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value != listing.Seller?.UserId.ToString())
+                            {
+                                <a class="button secondary" href="/messages/new/@Id">@ChatView.T("Message seller","پیام به فروشنده")</a>
+                            }
+                        </Authorized>
+                        <NotAuthorized><a class="button secondary" href="/Identity/Account/Login?returnUrl=/messages/new/@Id">@ChatView.T("Message seller","پیام به فروشنده")</a></NotAuthorized>
+                    </AuthorizeView>
                     <div class="callout">Review your order before confirming simulated payment. No real money is processed.</div>
                     <AuthorizeView>
                         <Authorized>

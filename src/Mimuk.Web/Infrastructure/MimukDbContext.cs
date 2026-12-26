@@ -1,3 +1,4 @@
+using Mimuk.Web.Modules.Messaging;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Mimuk.Web.Modules.Catalog;
@@ -37,6 +38,7 @@ public sealed class MimukDbContext(DbContextOptions<MimukDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        Conversation.Configure(builder);
         builder.Entity<CatalogCategory>(e =>
         {
             e.ToTable("catalog_categories");
