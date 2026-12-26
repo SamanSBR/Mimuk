@@ -10,3 +10,4 @@
 TestResults/
 artifacts/
 src/Mimuk.Web/App_Data/
+tests/browser/node_modules/
